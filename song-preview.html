@@ -15,16 +15,14 @@
   .song{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #eee;padding:8px 0;gap:6px}
   .song .nm{flex:1}
   .song .syl{display:block;color:#999;font-size:.75rem}
+  .ktag{color:#0e7c7b;font-size:.78rem;margin-left:6px;white-space:nowrap}
   .play{color:#0e7c7b;border-color:#0e7c7b;white-space:nowrap}
 </style>
 </head>
 <body>
 <h1>世界名曲試聽清單(草稿,待審)</h1>
-<div class="cap">共 48 首,依歌名排列。選調與聲部後,每首可聽「旋律」(電子音,與題目相同)或「人聲答案」(切片人聲,與頁面答案相同)。速度一律 90 BPM。</div>
-<div class="cap">調:
-  <span id="keys"></span>
-  聲部:<button type="button" class="btn sel" id="vof">女聲</button><button type="button" class="btn" id="vom">男聲</button>
-</div>
+<div class="cap">共 48 首,依歌名排列。每首依調性政策定調:20 首名曲用公認原調(標示「原調」),其餘用 C 調。每首可聽「旋律」(電子音,照各曲速度,與題目示範相同)或「人聲答案」(切片人聲,♩=60 慢速,與頁面答案相同)。聲部可切換。</div>
+<div class="cap">聲部:<button type="button" class="btn sel" id="vof">女聲</button><button type="button" class="btn" id="vom">男聲</button></div>
 <div id="list"></div>
 <script>
 const FREQ = {
@@ -42,6 +40,9 @@ const NAMES = ['C', 'Cs', 'D', 'Eb', 'E', 'F', 'Fs', 'G', 'Ab', 'A', 'Bb', 'B'];
 const KEY_LABELS = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
 const ANSWER_KEYS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 const VOICES = { female: { label: '女聲', oct: 4 }, male: { label: '男聲', oct: 3 } };
+// 11-29 Ray 調性政策:有公認原調的歌固定原調,其餘用 C(與練習頁預設一致)
+const ORIG_KEY = { 'ode-to-joy': 2, 'minuet-in-g': 7, 'brahms-lullaby': 3, 'blue-danube': 2, 'bridal-chorus': 10, 'eine-kleine': 7, 'zarathustra': 0, 'new-bach-prelude': 0, 'new-beethoven-5th': 3, 'new-canon-in-d': 2, 'new-gran-vals': 9, 'new-moonlight': 4, 'new-mozart-40': 10, 'mountain-king': 2, 'silent-night': 2, 'jingle-bells': 7, 'joy-to-the-world': 2, 'hark-the-herald': 7, 'o-sole-mio': 7, 'swanee-river': 2 };
+const songKey = f => (ORIG_KEY[f.id] !== undefined ? ORIG_KEY[f.id] : 0);
 function noteAt(i, oct) { return NAMES[((i % 12) + 12) % 12] + (oct + Math.floor(i / 12)); }
 const OFF2GRID = { '-5': 0, '-3': 1, '-1': 2, 0: 3, 2: 4, 4: 5, 5: 6, 7: 7, 9: 8, 11: 9, 12: 10, 14: 11, 16: 12, 17: 13, 19: 14 };
 const OFF2SYL = { '-5': ['sol', -1], '-3': ['la', -1], '-1': ['ti', -1], 0: ['do', 0], 2: ['re', 0], 4: ['mi', 0], 5: ['fa', 0], 7: ['sol', 0], 9: ['la', 0], 11: ['ti', 0], 12: ['do', 1], 14: ['re', 1], 16: ['mi', 1], 17: ['fa', 1], 19: ['sol', 1] };
@@ -89,7 +90,7 @@ const SONG_FRAGS = [
   { id: 'new-bach-prelude', t: 'Bach Prelude in C WTC I C大調前奏曲 BWV 846(巴赫)', m: [0, 4, 7, 12, 16, 7, 12, 16], d: [0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25], b: 30 }, // D:Ray新曲(待補唱名) // 他的42號
   { id: 'new-beethoven-5th', t: 'Beethoven Symphony No. 5 命運交響曲(貝多芬)', m: [4, 4, 4, 0, 2, 2, 2, -1], d: [0.5, 0.5, 0.5, 2, 0.5, 0.5, 0.5, 2], g: { 3: 0.5 }, b: 108 }, // D:Ray新曲(待補唱名) // 他的3號
   { id: 'new-canon-in-d', t: 'Canon in D 卡農(帕海貝爾)', m: [16, 14, 12, 11, 9, 7, 9, 11], d: [2, 2, 2, 2, 2, 2, 2, 2], b: 60 }, // D:Ray新曲 // 他的7號;原誤判為 My Heart Will Go On,實為卡農
-  { id: 'new-gran-vals', t: 'Gran Vals Gran Vals(經典手機鈴聲,塔雷加)', m: [19, 17, 9, 11, 16, 14, 5, 7, 14, 12, 4, 7], d: [0.5, 0.5, 1, 1, 0.5, 0.5, 1, 1, 0.5, 0.5, 1, 1], b: 108 }, // D:Ray新曲 // 他的35號
+  { id: 'new-gran-vals', t: 'Gran Vals(經典手機鈴聲,塔雷加)', m: [19, 17, 9, 11, 16, 14, 5, 7, 14, 12, 4, 7], d: [0.5, 0.5, 1, 1, 0.5, 0.5, 1, 1, 0.5, 0.5, 1, 1], b: 108 }, // D:Ray新曲 // 他的35號
   { id: 'new-moonlight', t: 'Moonlight Sonata 1st mov. 月光奏鳴曲第一樂章(貝多芬)', m: [4, -3, 0, 4, -3, 0, 4, -3, 0], d: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5], b: 90 }, // D:Ray新曲(待補唱名) // 他的8號;11-28 Ray:最低音移高八度(低mi→mi),同唱名不同八度算對
   { id: 'new-mozart-40', t: 'Mozart Symphony No. 40 第40號交響曲(莫札特)', m: [17, 16, 16, 17, 16, 16, 17, 16, 16], d: [0.5, 0.5, 1, 0.5, 0.5, 1, 0.5, 0.5, 1], b: 120 }, // D:Ray新曲(待補唱名) // 他的9號
   { id: 'new-old-macdonald', t: 'Old MacDonald Had a Farm 王老先生有塊地', m: [12, 12, 12, 7, 9, 9, 7, 16, 16, 14, 14, 12], d: [1.5, 0.5, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1], b: 108 }, // D:Ray新曲 // 他的30號
@@ -103,7 +104,7 @@ function fetchBuf(url) {
     .then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.arrayBuffer(); })
     .then(ab => c.decodeAudioData(ab));
 }
-let keyIdx = 0, voice = 'female';
+let voice = 'female';
 const $ = id => document.getElementById(id);
 let ac = null;
 function audioCtx() {
@@ -140,14 +141,14 @@ function playMelody(f) {
   const c = audioCtx();
   let cur = c.currentTime + 0.1;
   f.m.forEach((off, i) => {
-    const nn = noteAt(keyIdx + off, VOICES[voice].oct);
+    const nn = noteAt(songKey(f) + off, VOICES[voice].oct);
     const dur = Math.max(f.d[i] * beatOf(f), 0.12);
     tone(FREQ[nn], cur, Math.max(dur - 0.04, 0.1), 0.55);
     cur += dur + ((f.g && f.g[i]) || 0) * beatOf(f);
   });
 }
 async function playAnswer(f, btn) {
-  const keyId = ANSWER_KEYS[keyIdx];
+  const keyId = ANSWER_KEYS[songKey(f)];
   btn.disabled = true; btn.textContent = '載入中…';
   try {
     const ans = await loadAnswer(keyId, voice);
@@ -157,13 +158,14 @@ async function playAnswer(f, btn) {
     stopSung();
     const c = audioCtx();
     let t = c.currentTime + 0.15;
+    const BEAT = 1.0; // 11-29 Ray:人聲答案固定 ♩=60,與題目旋律 BPM 脫鉤,方便跟唱
     f.m.forEach((off, i) => {
       const g = OFF2GRID[off];
       if (g === undefined) return;
-      const dur = Math.max(f.d[i] * beatOf(f), 0.12);
+      const dur = Math.min(Math.max(f.d[i] * BEAT, 0.5), 2.4); // 每音節至少 0.5s,長音上限 2.4s(不超過切片長度)
       const start = Math.max(onsets[g] - 0.1, 0);
       const nextOnset = (g + 1 < onsets.length) ? onsets[g + 1] - 0.15 : buf.duration;
-      const len = Math.min(dur + 0.02, nextOnset - start, buf.duration - start);
+      const len = Math.min(Math.max(dur - 0.08, 0.15), nextOnset - start, buf.duration - start); // 音節間留 0.08s 縫,唱名清楚分開
       const src = c.createBufferSource(); src.buffer = buf;
       const gn = c.createGain();
       gn.gain.setValueAtTime(0, t);
@@ -173,7 +175,7 @@ async function playAnswer(f, btn) {
       src.connect(gn); gn.connect(c.destination);
       src.start(t, start, len + 0.001);
       sungSources.push(src);
-      t += dur + ((f.g && f.g[i]) || 0) * beatOf(f);
+      t += dur + ((f.g && f.g[i]) || 0) * BEAT;
     });
   } catch (e) { btn.textContent = '播放失敗'; }
   finally { btn.disabled = false; if (btn.textContent === '載入中…') btn.textContent = '人聲答案'; }
@@ -181,19 +183,14 @@ async function playAnswer(f, btn) {
 function sylText(f) {
   return f.m.map(off => { const v = OFF2SYL[off]; if (!v) return '?'; return v[1] > 0 ? v[0] + '.'.repeat(v[1]) : v[1] < 0 ? ','.repeat(-v[1]) + v[0] : v[0]; }).join(' ');
 }
-KEY_LABELS.forEach((label, i) => {
-  const b = document.createElement('button');
-  b.type = 'button'; b.className = 'btn' + (i === keyIdx ? ' sel' : ''); b.textContent = label;
-  b.onclick = () => { keyIdx = i; document.querySelectorAll('#keys .btn').forEach((x, j) => x.classList.toggle('sel', j === i)); };
-  $('keys').appendChild(b);
-});
 $('vof').onclick = () => { voice = 'female'; $('vof').classList.add('sel'); $('vom').classList.remove('sel'); };
 $('vom').onclick = () => { voice = 'male'; $('vom').classList.add('sel'); $('vof').classList.remove('sel'); };
 const sorted = [...SONG_FRAGS].sort((a, b) => a.t.localeCompare(b.t, 'zh-Hant'));
 sorted.forEach(f => {
   const row = document.createElement('div'); row.className = 'song';
   const nm = document.createElement('div'); nm.className = 'nm';
-  nm.innerHTML = '<strong>' + f.t + '</strong><span class="syl">' + sylText(f) + '</span>';
+  const ktag = ORIG_KEY[f.id] !== undefined ? '原調 ' + KEY_LABELS[ORIG_KEY[f.id]] : KEY_LABELS[0] + ' 調';
+  nm.innerHTML = '<strong>' + f.t + '</strong> <span class="ktag">' + ktag + '</span><span class="syl">' + sylText(f) + '</span>';
   const b1 = document.createElement('button'); b1.type = 'button'; b1.className = 'btn play'; b1.textContent = '旋律';
   b1.onclick = () => playMelody(f);
   const b2 = document.createElement('button'); b2.type = 'button'; b2.className = 'btn play'; b2.textContent = '人聲答案';

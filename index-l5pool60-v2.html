@@ -96,7 +96,7 @@
       <button type="button" class="btn ch sel" id="vof">女聲</button>
       <button type="button" class="btn ch" id="vom">男聲</button>
     </div>
-    <div class="cap grp">起音(do 的高度,十二個調)</div>
+    <div class="cap grp" id="keyscap">起音(do 的高度,十二個調)</div>
     <div class="controls" id="keys"></div>
     <div class="cap"><label class="autokey-hl" style="cursor:pointer"><input type="checkbox" id="autokey"><span>每題換一個起音(答完一題自動換調)</span></label></div>
     <div class="cap grp">級別</div>
@@ -318,7 +318,25 @@ let idPicks = [];
 let pickCursor = -1;      // 11-29 Ray:作答中點已填的格子可單格修改;-1=接續填下一格
 const resolvedOK = new Set(); // 11-29 Ray:答錯可重答到對;第一次答錯、重答答對的題(成績仍記第一次)
 
-function markKeys() { document.querySelectorAll('#keys .btn').forEach(x => x.classList.toggle('sel', Number(x.dataset.k) === keyIdx)); }
+// 11-29 Ray 調性政策:「有原調的用原調性,其他的不要用 Gb~B;F 調也避開」→ 非原調歌限 C,Db,D,Eb,E;原調歌鎖定原調
+const LOW5 = [0, 1, 2, 3, 4]; // C Db D Eb E
+// 公認原調(parent-major,小調取其關係大調;來源:IMSLP/Wikipedia/hymnary/stillenacht.at 等查證;查不到或無固定調者不入表)
+const ORIG_KEY = { 'ode-to-joy': 2, 'minuet-in-g': 7, 'brahms-lullaby': 3, 'blue-danube': 2, 'bridal-chorus': 10, 'eine-kleine': 7, 'zarathustra': 0, 'new-bach-prelude': 0, 'new-beethoven-5th': 3, 'new-canon-in-d': 2, 'new-gran-vals': 9, 'new-moonlight': 4, 'new-mozart-40': 10, 'mountain-king': 2, 'silent-night': 2, 'jingle-bells': 7, 'joy-to-the-world': 2, 'hark-the-herald': 7, 'o-sole-mio': 7, 'swanee-river': 2 };
+let SONG_IDS = [];      // 本輪 8 段的 slug(與 ITEMS 平行,L5 專用)
+function allowedKeys() {
+  if (level === 5 && SONG_IDS[itemIdx] !== undefined && ORIG_KEY[SONG_IDS[itemIdx]] !== undefined) return [ORIG_KEY[SONG_IDS[itemIdx]]];
+  return LOW5;
+}
+function markKeys() {
+  const allow = allowedKeys();
+  document.querySelectorAll('#keys .btn').forEach(x => {
+    const k = Number(x.dataset.k);
+    x.classList.toggle('sel', k === keyIdx);
+    x.disabled = !allow.includes(k);
+  });
+  const cap = $('keyscap');
+  if (cap) cap.textContent = allow.length === 1 ? ('原調 ' + KEY_LABELS[allow[0]] + ' 調(此曲固定原調)') : '起音(do 的高度,限 C、D♭、D、E♭、E 五調)';
+}
 KEY_LABELS.forEach((label, i) => {
   const b = document.createElement('button');
   b.type = 'button'; b.className = 'btn ch' + (i === keyIdx ? ' sel' : ''); b.textContent = label; b.dataset.k = i;
@@ -408,6 +426,9 @@ function renderMel() {
   $('idarea').querySelector('.choices').hidden = level >= 4;
   $('choices4').hidden = level < 4;
   const m = ITEMS[itemIdx];
+  const allow = allowedKeys();
+  if (!allow.includes(keyIdx)) keyIdx = allow[0]; // 調性政策:進入鎖調曲或非五調時收斂
+  markKeys();
   itemKey = m.map(d => level >= 4 ? noteAt(keyIdx + d, VOICES[voice].oct) : keyNotes(keyIdx, VOICES[voice].oct)[d]);
   $('mel').innerHTML = m.map(d => `<span class="syl unknown" data-d="${d}">?</span>`).join('');
   $('fb').innerHTML = '';
@@ -687,8 +708,9 @@ $('next').onclick = () => {
   if (itemIdx < ITEMS.length - 1) {
     itemIdx++;
     if ($('autokey').checked) {
-      const others = [...Array(12).keys()].filter(i => i !== keyIdx);
-      keyIdx = others[Math.floor(Math.random() * others.length)];
+      const allow = allowedKeys();
+      const others = allow.filter(i => i !== keyIdx);
+      keyIdx = others.length ? others[Math.floor(Math.random() * others.length)] : allow[0];
       markKeys();
     }
     renderMel();
@@ -723,6 +745,7 @@ function resetItems(resetKey) {
     const round = pickL5Round();
     ITEMS = round.map(f => f.m);
     SONG_TITLES = round.map(f => f.t);
+    SONG_IDS = round.map(f => f.id);
     SONG_DURS = round.map(f => f.d);
     SONG_BPMS = round.map(f => f.b || 90);
     SONG_GAPS = round.map(f => f.g || {});

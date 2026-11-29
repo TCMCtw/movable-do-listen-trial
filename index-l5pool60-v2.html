@@ -49,6 +49,8 @@
   .slots{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0}
   .slot{width:44px;height:44px;border-radius:10px;border:1.5px dashed var(--line);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px;color:var(--muted)}
   .slot.fill{border-style:solid;color:var(--paper)}
+  .slots.answering .slot.fill{cursor:pointer}
+  .slot.cur{border-color:#E8A33D;border-style:solid;color:#E8A33D}
   .slot.ok{border-color:var(--green);color:var(--green)}
   .slot.bad{border-color:var(--danger);color:var(--danger)}
   .cele{position:fixed;inset:0;pointer-events:none;z-index:60;overflow:hidden}
@@ -134,7 +136,7 @@
     </div>
     <div class="verdict" id="fb"></div>
     <div class="note" id="suggest" hidden></div>
-    <div class="controls"><button type="button" class="btn tealt" id="singans" hidden>要聽答案嗎</button><button type="button" class="btn pri" id="next" hidden>下一題</button></div>
+    <div class="controls"><button type="button" class="btn tealt" id="singans" hidden>要聽答案嗎</button><button type="button" class="btn tealt" id="retry" hidden>再答一次</button><button type="button" class="btn pri" id="next" hidden>下一題</button></div>
   </div>
 
   <div class="card" id="sumcard" hidden>
@@ -313,6 +315,8 @@ let itemKey = [];      // note names for current item
 let results = [];      // per item: true/false
 let points = 0;
 let idPicks = [];
+let pickCursor = -1;      // 11-29 Ray:作答中點已填的格子可單格修改;-1=接續填下一格
+const resolvedOK = new Set(); // 11-29 Ray:答錯可重答到對;第一次答錯、重答答對的題(成績仍記第一次)
 
 function markKeys() { document.querySelectorAll('#keys .btn').forEach(x => x.classList.toggle('sel', Number(x.dataset.k) === keyIdx)); }
 KEY_LABELS.forEach((label, i) => {
@@ -412,15 +416,22 @@ function renderMel() {
   $('play').disabled = false;
   $('idarea').hidden = true;
   idPicks = [];
+  pickCursor = -1;
+  $('retry').hidden = true;
   renderSlots(m.length);
   renderDots();
   $('qtitle').textContent = level === 5 ? `第 ${itemIdx + 1} 題:${SONG_TITLES[itemIdx]}` : `第 ${itemIdx + 1} 題`;
   $('qhint').textContent = level >= 4
-    ? '按播放,聽前導和弦 I - V7 - I 和旋律;聽完依序點出你聽到的唱名,高低八度會用上、下加點標示作參考,同唱名不同八度都算對。可以不限次重聽。'
-    : '按播放,聽前導和弦 I - V7 - I 和旋律;聽完從七個唱名依序點出你聽到的音。可以不限次重聽。';
+    ? '按播放,聽前導和弦 I - V7 - I 和旋律;聽完依序點出你聽到的唱名,高低八度會用上、下加點標示作參考,同唱名不同八度都算對。可以不限次重聽;點已填的格子可以修改那一格。'
+    : '按播放,聽前導和弦 I - V7 - I 和旋律;聽完從七個唱名依序點出你聽到的音。可以不限次重聽;點已填的格子可以修改那一格。';
 }
 function renderSlots(n) {
-  $('slots').innerHTML = Array.from({ length: n }, () => '<span class="slot">·</span>').join('');
+  const s = $('slots');
+  s.innerHTML = Array.from({ length: n }, () => '<span class="slot">·</span>').join('');
+  s.classList.add('answering'); // 作答中:已填的格子可點了改(揭曉後移除即鎖定)
+}
+function markSlotCursor() {
+  [...$('slots').children].forEach((el, i) => el.classList.toggle('cur', i === pickCursor));
 }
 
 function miniCelebrate() {
@@ -465,12 +476,19 @@ function pickMatch(key, i) {
   return key === SOL[ITEMS[itemIdx][i]];
 }
 function handlePick(key, btn) {
-  if (idPicks.length >= ITEMS[itemIdx].length) return;
-  idPicks.push(key);
+  const len = ITEMS[itemIdx].length;
+  if (idPicks.length >= len) return; // 填滿判定後鎖定,要改就走重答
   const slots = [...$('slots').children];
-  slots[idPicks.length - 1].innerHTML = pickLabel(key);
-  slots[idPicks.length - 1].classList.add('fill');
-  if (idPicks.length === ITEMS[itemIdx].length) {
+  let pos;
+  if (pickCursor >= 0 && pickCursor < idPicks.length) { pos = pickCursor; idPicks[pos] = key; } // 單格修改
+  else { pos = idPicks.length; idPicks.push(key); }
+  pickCursor = (pickCursor >= 0 && pos + 1 < idPicks.length) ? pos + 1 : -1; // 改完往下一格,到尾回接續
+  slots[pos].innerHTML = pickLabel(key);
+  slots[pos].classList.add('fill');
+  markSlotCursor();
+  if (idPicks.length === len) {
+    pickCursor = -1;
+    $('slots').classList.remove('answering');
     const ok = idPicks.every((k, i) => pickMatch(k, i));
     idPicks.forEach((k, i) => slots[i].classList.add(pickMatch(k, i) ? 'ok' : 'bad'));
     // 作答後揭曉:顯示正確唱名(第四級含八度加點)
@@ -483,13 +501,62 @@ function handlePick(key, btn) {
       if (ITEMS[itemIdx].some(d => d >= 12)) regs.push('高音區');
       extra = `<div class="cap">小提醒:這段旋律其實在${regs.join('、')}(唱名旁的加點有標示);同唱名不同八度也算對,不扣分。</div>`;
     }
+    if (results.length > itemIdx) { judgeRetry(ok); return; } // 11-29 重答或已答題再練:判定但不計分
     closeItem(ok, '再聽一次揭曉的旋律:聽聽看每個音是哪個唱名。', extra);
-    if (!ok) { $('singans').hidden = false; }
+    if (!ok) { $('singans').hidden = false; $('retry').hidden = false; } // 11-29 Ray:答錯可重答到對
+    replayDemo();
+  }
+}
+// 11-29 Ray:重答判定——成績只記第一次;重答答對才開放下一題
+function judgeRetry(ok) {
+  if (results[itemIdx] === true) { // 已答對的題再練:維持答對,不計分、不擋下一題
+    ding(ok);
+    $('fb').innerHTML = ok
+      ? '<span class="tok"><strong>答對了!</strong></span><span class="cap">這題已答對過,練習作答不計分。</span>'
+      : '<span class="cap">這題已答對過,成績維持答對;聽聽正確旋律再練。</span>';
+    $('next').hidden = itemIdx >= ITEMS.length - 1;
+    if (!ok) replayDemo();
+    return;
+  }
+  if (ok) {
+    resolvedOK.add(itemIdx);
+    ding(true);
+    $('fb').innerHTML = '<span class="tok"><strong>答對了!</strong></span><span class="cap">這題是重答答對的,成績以第一次作答計。</span>';
+    $('next').hidden = itemIdx >= ITEMS.length - 1;
+    $('retry').hidden = true;
+    $('singans').hidden = true;
+  } else {
+    ding(false);
+    $('fb').innerHTML = '<span class="tbad"><strong>還不對,</strong></span><span class="cap">再聽一次揭曉的旋律,然後按「再答一次」。成績以第一次作答計。</span>';
+    $('retry').hidden = false;
+    $('singans').hidden = false;
     replayDemo();
   }
 }
 document.querySelectorAll('#idarea .choices .btn').forEach(b => { b.onclick = () => handlePick(b.dataset.s, b); });
 document.querySelectorAll('#choices4 .btn').forEach(b => { b.onclick = () => handlePick(b.dataset.off, b); });
+// 11-29 Ray:作答中點已填的格子可重填該格(填滿自動判定前都有效);點下一個空格回接續模式
+$('slots').onclick = (e) => {
+  const slot = e.target.closest('.slot');
+  if (!slot) return;
+  const i = [...$('slots').children].indexOf(slot);
+  if (i < 0) return;
+  if (idPicks.length >= ITEMS[itemIdx].length) return; // 揭曉後鎖定
+  if (i < idPicks.length) pickCursor = i;
+  else if (i === idPicks.length) pickCursor = -1;
+  else return;
+  markSlotCursor();
+};
+$('retry').onclick = () => { // 重答同一題:重聽後重新作答;成績以第一次計
+  idPicks = []; pickCursor = -1;
+  $('fb').innerHTML = '';
+  $('next').hidden = true;
+  $('retry').hidden = true;
+  $('singans').hidden = true;
+  $('mel').innerHTML = ITEMS[itemIdx].map(d => `<span class="syl unknown" data-d="${d}">?</span>`).join('');
+  renderSlots(ITEMS[itemIdx].length);
+  $('idarea').hidden = false; // 已聽過也揭曉過,直接給作答區;仍可再按播放重聽
+};
 
 function closeItem(ok, hintIfBad, extraHtml) {
   if (results.length > itemIdx) return; // 11-28 同題重複結算不計分(換聲部/換調重聽同題不算下一題)
@@ -507,7 +574,7 @@ function closeItem(ok, hintIfBad, extraHtml) {
     : `<span class="tbad"><strong>沒關係,</strong></span><span class="cap">${hintIfBad}</span>`)
     + (extraHtml || '')
     + `<div class="cap">目前答對 ${okN} 題 / 已答 ${done} 題。</div>`;
-  $('next').hidden = itemIdx >= ITEMS.length - 1;
+  $('next').hidden = itemIdx >= ITEMS.length - 1 || !ok; // 11-29 Ray:答錯要重答到對才能按下一題
   if (done === ITEMS.length) {
     const okAll = results.filter(Boolean).length;
     if (okAll === ITEMS.length && level === 4) {
@@ -651,6 +718,7 @@ function resetItems(resetKey) {
   itemIdx = 0;
   results = [];
   points = 0;
+  resolvedOK.clear();
   if (level === 5) {
     const round = pickL5Round();
     ITEMS = round.map(f => f.m);

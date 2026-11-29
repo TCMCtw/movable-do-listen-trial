@@ -399,7 +399,8 @@ function dotWrap(txt, oct) {
   return oct === 0 ? txt : `<span class="sylmark">${txt}<i class="dot ${oct > 0 ? 'up' : 'dn'}"></i></span>`;
 }
 function sylMark(off) {
-  const [syl, oct] = OFF2SYL[off];
+  const ent = OFF2SYL[off] || [OFF2SYL[((off % 12) + 12) % 12][0], Math.floor(off / 12)]; // 11-29 月光低 mi(-8)等格外音:唱名照同音名,加點照八度
+  const [syl, oct] = ent;
   return dotWrap(syl, oct) + `<span class="num">${dotWrap(String(SYL2NUM[syl]), oct)}</span>`;
 }
 (function buildChoices4() {

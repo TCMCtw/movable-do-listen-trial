@@ -182,7 +182,7 @@ async function playAnswer(f, btn) {
   finally { btn.disabled = false; if (btn.textContent === '載入中…') btn.textContent = '人聲答案'; }
 }
 function sylText(f) {
-  return f.m.map(off => { const v = OFF2SYL[off]; if (!v) return '?'; return v[1] > 0 ? v[0] + '.'.repeat(v[1]) : v[1] < 0 ? ','.repeat(-v[1]) + v[0] : v[0]; }).join(' ');
+  return f.m.map(off => { const v = OFF2SYL[off] || [OFF2SYL[((off % 12) + 12) % 12][0], Math.floor(off / 12)]; /* 11-29 低 mi(-8)等格外音:唱名照同音名,加點照八度 */ return v[1] > 0 ? v[0] + '.'.repeat(v[1]) : v[1] < 0 ? ','.repeat(-v[1]) + v[0] : v[0]; }).join(' ');
 }
 $('vof').onclick = () => { voice = 'female'; $('vof').classList.add('sel'); $('vom').classList.remove('sel'); };
 $('vom').onclick = () => { voice = 'male'; $('vom').classList.add('sel'); $('vof').classList.remove('sel'); };

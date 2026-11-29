@@ -20,7 +20,7 @@
 </head>
 <body>
 <h1>世界名曲試聽清單(草稿,待審)</h1>
-<div class="cap">共 60 首,依歌名排列。選調與聲部後,每首可聽「旋律」(電子音,與題目相同)或「人聲答案」(切片人聲,與頁面答案相同)。速度一律 90 BPM。</div>
+<div class="cap">共 48 首,依歌名排列。選調與聲部後,每首可聽「旋律」(電子音,與題目相同)或「人聲答案」(切片人聲,與頁面答案相同)。速度一律 90 BPM。</div>
 <div class="cap">調:
   <span id="keys"></span>
   聲部:<button type="button" class="btn sel" id="vof">女聲</button><button type="button" class="btn" id="vom">男聲</button>
@@ -94,19 +94,7 @@ const SONG_FRAGS = [
   { id: 'new-mozart-40', t: 'Mozart Symphony No. 40 第40號交響曲(莫札特)', m: [17, 16, 16, 17, 16, 16, 17, 16, 16], d: [0.5, 0.5, 1, 0.5, 0.5, 1, 0.5, 0.5, 1], b: 120 }, // D:Ray新曲(待補唱名) // 他的9號
   { id: 'new-old-macdonald', t: 'Old MacDonald Had a Farm 王老先生有塊地', m: [12, 12, 12, 7, 9, 9, 7, 16, 16, 14, 14, 12], d: [1.5, 0.5, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1], b: 108 }, // D:Ray新曲 // 他的30號
   { id: 'swanee-river', t: 'Swanee River 故鄉的親人(福斯特)', m: [4, 2, 0, 4, 2, 0, 12, 9, 12], d: [2, 0.5, 0.5, 0.5, 0.5, 1, 1, 0.5, 1], b: 108 }, // D:Ray新曲 // 他的34號;11-28 Ray 確認=Swanee River,C 大調首調
-  { id: 'au-clair-de-la-lune', t: 'Au Clair de la Lune 在月光下(法國民謠)', m: [0, 0, 0, 2, 4, 2, 0, 4, 2, 2, 0], d: [1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 2], b: 90 }, // E:建議保留版(未回檔) // 音高待 Ray 核
   { id: 'deck-the-halls', t: 'Deck the Halls 裝飾聖誕廳', m: [7, 5, 4, 2, 0, 2, 4, 0], d: [1.5, 0.5, 1, 1, 1, 1, 1, 1], b: 100 }, // E:建議保留版(未回檔) // everyinstrument(F 調轉 do)
-  { id: 'dixie', t: 'Dixie 迪克西', m: [0, 2, 4, 5, 7, 9, 7, 5], d: [1, 1, 1, 1, 1, 1, 1, 2], b: 90 }, // E:建議保留版(未回檔) // 音高待 Ray 核
-  { id: 'god-save-the-king', t: 'God Save the King 天佑國王', m: [0, 0, 2, 0, 11, 12], d: [1, 1, 1, 1, 1, 2], b: 90 }, // E:建議保留版(未回檔) // 音高待 Ray 核
-  { id: 'grand-old-duke', t: 'The Grand Old Duke of York 約克大公', m: [0, 2, 4, 7, 4, 2, 0], d: [1, 1, 1, 1, 1, 1, 2], b: 90 }, // E:建議保留版(未回檔) // 音高待 Ray 核
-  { id: 'la-donna-e-mobile', t: 'La donna è mobile 女人善變(威爾第)', m: [11, 12, 14, 16, 17, 16, 14, 12], d: [1, 0.5, 0.5, 1, 1, 1, 1, 2], b: 90 }, // E:建議保留版(未回檔) // 音高待 Ray 核
-  { id: 'la-marseillaise', t: 'La Marseillaise 馬賽曲', m: [7, 0, 0, 2, 4, 5, 4, 2], d: [0.5, 1, 1, 1, 1, 1, 1, 2], b: 90 }, // E:建議保留版(未回檔) // 音高待 Ray 核
-  { id: 'londons-burning', t: 'Londons Burning 倫敦大火', m: [7, 9, 11, 12], d: [1, 1, 1, 2], b: 90 }, // E:建議保留版(未回檔) // 音高待 Ray 核
-  { id: 'pop-goes-the-weasel', t: 'Pop! Goes the Weasel 砰!黃鼠狼跑了', m: [7, 12, 14, 12, 9, 7], d: [1, 1, 1, 1, 1, 2], b: 90 }, // E:建議保留版(未回檔) // 音高待 Ray 核
-  { id: 'red-river-valley', t: 'Red River Valley 紅河谷', m: [7, 12, 16, 16, 14, 12, 14, 12, 9, 12], d: [1, 1, 1, 1, 1, 1, 1, 1, 1, 2], b: 90 }, // E:建議保留版(未回檔) // everyinstrument 音高相符
-  { id: 'taps', t: 'Taps 熄燈號', m: [7, 7, 12], d: [1, 1, 3], b: 90 }, // E:建議保留版(未回檔) // 音高待 Ray 核;僅 3 音
-  { id: 'the-first-noel', t: 'The First Noel 第一個聖誕', m: [4, 2, 0, 2, 4, 5, 7], d: [1, 0.5, 0.5, 0.5, 0.5, 0.5, 2], b: 90 }, // E:建議保留版(未回檔) // everyinstrument 音高相符
-  { id: 'three-blind-mice', t: 'Three Blind Mice 三隻盲老鼠', m: [4, 2, 0, 4, 2, 0], d: [1, 1, 2, 1, 1, 2], b: 90 }, // E:建議保留版(未回檔) // 音高待 Ray 核
 ]
 function answerFile(v, keyId) { return 'audio/' + (v === 'male' ? 'answer-bass-' : 'answer-') + keyId + '.m4a'; }
 function fetchBuf(url) {

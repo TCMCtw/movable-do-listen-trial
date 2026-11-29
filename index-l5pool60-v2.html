@@ -242,7 +242,7 @@ const SONG_FRAGS = [
   { id: 'new-canon-in-d', t: 'Canon in D 卡農(帕海貝爾)', m: [16, 14, 12, 11, 9, 7, 9, 11], d: [2, 2, 2, 2, 2, 2, 2, 2], b: 60 }, // D:Ray新曲 // 他的7號;原誤判為 My Heart Will Go On,實為卡農
   { id: 'new-gran-vals', t: 'Gran Vals(經典手機鈴聲,塔雷加)', m: [19, 17, 9, 11, 16, 14, 5, 7, 14, 12, 4, 7], d: [0.5, 0.5, 1, 1, 0.5, 0.5, 1, 1, 0.5, 0.5, 1, 1], b: 108 }, // D:Ray新曲 // 他的35號
   { id: 'new-moonlight', t: 'Moonlight Sonata 1st mov. 月光奏鳴曲第一樂章(貝多芬)', m: [-8, -3, 0, -8, -3, 0, -8, -3, 0], d: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5], b: 90 }, // 11-29 照 Ray 8號譜(兩個降記號,G 小調,do=Bb):D4 G4 Bb4 x3 = 低mi 低la do x3;低 mi(-8)無切片,人聲答案照 Ray「八度皆可」移高八度
-  { id: 'new-mozart-40', t: 'Mozart Symphony No. 40 第40號交響曲(莫札特)', m: [0, 0, -1, 0, 0, -1, 0, 0, -1, 7], d: [0.5, 0.5, 1, 0.5, 0.5, 1, 0.5, 0.5, 1, 1], b: 120 }, // 11-29 照 Ray 9號譜(一個降記號,do=Bb):Bb4 Bb4 A4 x3 + 藍音 F5 = do do ti x3 + sol
+  { id: 'new-mozart-40', t: 'Mozart Symphony No. 40 第40號交響曲(莫札特)', m: [5, 4, 4, 5, 4, 4, 5, 4, 4, 12], d: [0.5, 0.5, 1, 0.5, 0.5, 1, 0.5, 0.5, 1, 1], b: 120 }, // 11-29 二修:Ray 定 fa mi mi(一個降記號,do=F):Bb4 A4 A4 x3 + 藍音 F5 = fa mi mi x3 + 高 do
   { id: 'new-old-macdonald', t: 'Old MacDonald Had a Farm 王老先生有塊地', m: [12, 12, 12, 7, 9, 9, 7, 16, 16, 14, 14, 12], d: [1.5, 0.5, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1], b: 108 }, // D:Ray新曲 // 他的30號
   { id: 'swanee-river', t: 'Swanee River 故鄉的親人(福斯特)', m: [4, 2, 0, 4, 2, 0, 12, 9, 12], d: [2, 0.5, 0.5, 0.5, 0.5, 1, 1, 0.5, 1], b: 108 }, // D:Ray新曲 // 他的34號;11-28 Ray 確認=Swanee River,C 大調首調
   { id: 'deck-the-halls', t: 'Deck the Halls 裝飾聖誕廳', m: [7, 5, 4, 2, 0, 2, 4, 0], d: [1.5, 0.5, 1, 1, 1, 1, 1, 1], b: 100 }, // E:建議保留版(未回檔) // everyinstrument(F 調轉 do)
@@ -321,7 +321,7 @@ const resolvedOK = new Set(); // 11-29 Ray:答錯可重答到對;第一次答錯
 // 11-29 Ray 調性政策:「有原調的用原調性,其他的不要用 Gb~B;F 調也避開」→ 非原調歌限 C,Db,D,Eb,E;原調歌鎖定原調
 const LOW5 = [0, 1, 2, 3, 4]; // C Db D Eb E
 // 公認原調(parent-major,小調取其關係大調;來源:IMSLP/Wikipedia/hymnary/stillenacht.at 等查證;查不到或無固定調者不入表)
-const ORIG_KEY = { 'ode-to-joy': 2, 'minuet-in-g': 7, 'brahms-lullaby': 3, 'blue-danube': 2, 'bridal-chorus': 10, 'eine-kleine': 7, 'zarathustra': 0, 'new-bach-prelude': 0, 'new-beethoven-5th': 3, 'new-canon-in-d': 2, 'new-gran-vals': 9, 'new-moonlight': 10, 'new-mozart-40': 10, 'mountain-king': 2, 'silent-night': 2, 'jingle-bells': 7, 'joy-to-the-world': 2, 'hark-the-herald': 5, 'o-sole-mio': 7, 'swanee-river': 2 };
+const ORIG_KEY = { 'ode-to-joy': 2, 'minuet-in-g': 7, 'brahms-lullaby': 3, 'blue-danube': 2, 'bridal-chorus': 10, 'eine-kleine': 7, 'zarathustra': 0, 'new-bach-prelude': 0, 'new-beethoven-5th': 3, 'new-canon-in-d': 2, 'new-gran-vals': 9, 'new-moonlight': 10, 'new-mozart-40': 5, 'mountain-king': 2, 'silent-night': 2, 'jingle-bells': 7, 'joy-to-the-world': 2, 'hark-the-herald': 5, 'o-sole-mio': 7, 'swanee-river': 2 };
 let SONG_IDS = [];      // 本輪 8 段的 slug(與 ITEMS 平行,L5 專用)
 function allowedKeys() {
   if (level === 5 && SONG_IDS[itemIdx] !== undefined && ORIG_KEY[SONG_IDS[itemIdx]] !== undefined) return [ORIG_KEY[SONG_IDS[itemIdx]]];

@@ -169,7 +169,7 @@ async function playAnswer(f, btn) {
       const len = Math.min(Math.max(dur - 0.08, 0.15), nextOnset - start, buf.duration - start); // 音節間留 0.08s 縫,唱名清楚分開
       const src = c.createBufferSource(); src.buffer = buf;
       // 12-29 Ray:mi(格5、12)同樣切 +0.07s(女聲 C F Gb G Ab A Bb B / F G Ab A Bb B;男聲全調)。re 的 ACE 子音/起音滑音:起點改為起音 +0.13s(女聲、男聲)、淡入 20ms;並在原起音時間(t+0.1)開始播,音長與間距同原版,結束點不變。女聲 10 調(格4、11);男聲格4:C D Eb E F G Ab A B,格11:F G Gb A
-      const RE_TRIM = { female: { 4: ['C','Eb','E','F','Gb','G','Ab','A','Bb','B'], 11: ['C','Eb','E','F','Gb','G','Ab','A','Bb','B'], 5: ['C','F','Gb','G','Ab','A','Bb','B'], 12: ['F','G','Ab','A','Bb','B'] }, male: { 4: ['C','D','Eb','E','F','G','Ab','A','B'], 11: ['F','G','Gb','A'], 5: ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'], 12: ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'] } };
+      const RE_TRIM = { female: { 4: ['C','Eb','E','F','Gb','G','Ab','A','Bb','B'], 11: ['C','Eb','E','F','Gb','G','Ab','A','Bb','B'], 5: ['C','F','Gb','G','Ab','A','Bb','B'], 12: ['F','G','Ab','A','Bb','B'] }, male: { 4: ['C','D','Eb','E','F','G','Ab','A','B'], 11: ['C','Db','D','Eb','E','F','G','Gb','Ab','A','Bb','B'], 5: ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'], 12: ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'] } };
       const reTrim = !!(RE_TRIM[ans.used] && RE_TRIM[ans.used][g] && RE_TRIM[ans.used][g].indexOf(keyId) >= 0);
       const cutV = (g === 4 || g === 11) ? 0.13 : 0.07, lag = reTrim ? 0.1 : 0, tsrc = t + lag, lenT = reTrim ? Math.min(Math.max(len - lag, 0.1), buf.duration - (onsets[g] + cutV)) : len, startT = reTrim ? onsets[g] + cutV : start, fadeIn = reTrim ? 0.02 : 0.02;
       const gn = c.createGain();

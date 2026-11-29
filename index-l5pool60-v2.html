@@ -679,10 +679,10 @@ async function playSungAnswer() {
         ? Math.min(Math.max(dur - 0.08, 0.15), nextOnset - start, buf.duration - start) // 11-29 音節間留 0.08s 縫,唱名清楚分開
         : Math.min(dur + 0.02, nextOnset - start, buf.duration - start); // 短音照譜截斷(11-26 Ray:節奏依譜),0.05s 淡出避免爆音;不越過下一音起音
       const src = c.createBufferSource(); src.buffer = buf;
-      // 12-29 Ray:re 的 ACE 子音/起音滑音:起點改為起音 +0.10s、淡入 10ms;節奏位置不變(延後 0.2s 開始),結束點不變。女聲 10 調(格4、11);男聲格4:C D Eb E F G Ab A B,格11:F G Gb A
+      // 12-29 Ray:re 的 ACE 子音/起音滑音:起點改為起音 +0.13s(女聲、男聲)、淡入 20ms;並在原起音時間(t+0.1)開始播,音長與間距同原版,結束點不變。女聲 10 調(格4、11);男聲格4:C D Eb E F G Ab A B,格11:F G Gb A
       const RE_TRIM = { female: { 4: ['C','Eb','E','F','Gb','G','Ab','A','Bb','B'], 11: ['C','Eb','E','F','Gb','G','Ab','A','Bb','B'] }, male: { 4: ['C','D','Eb','E','F','G','Ab','A','B'], 11: ['F','G','Gb','A'] } };
       const reTrim = !!(RE_TRIM[ans.used] && RE_TRIM[ans.used][g] && RE_TRIM[ans.used][g].indexOf(keyId) >= 0);
-      const lag = reTrim ? 0.2 : 0, tsrc = t + lag, lenT = reTrim ? Math.max(len - lag, 0.1) : len, startT = reTrim ? onsets[g] + 0.10 : start, fadeIn = reTrim ? 0.01 : 0.02;
+      const cutV = 0.13, lag = reTrim ? 0.1 : 0, tsrc = t + lag, lenT = reTrim ? Math.min(Math.max(len - lag, 0.1), buf.duration - (onsets[g] + cutV)) : len, startT = reTrim ? onsets[g] + cutV : start, fadeIn = reTrim ? 0.02 : 0.02;
       const gn = c.createGain();
       gn.gain.setValueAtTime(0, tsrc);
       gn.gain.linearRampToValueAtTime(0.9, tsrc + fadeIn);

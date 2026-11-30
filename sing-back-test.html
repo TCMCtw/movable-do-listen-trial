@@ -192,7 +192,7 @@ const SB = (function () {
     for (let i = 0; i < fr.length; i++) {
       const f = fr[i];
       if (!f.v) { if (cur) { unv++; if (unv >= 7) closeCur(); } continue; }
-      if (!cur) { cur = { t0: f.t, t1: f.t, ms: [f.m], rs: [f.rms], max: f.rms }; unv = 0; continue; }
+      if (!cur) { cur = { t0: f.t, t1: f.t, ms: [f.m], rs: [f.rms], ts: [f.t], max: f.rms }; unv = 0; continue; }
       const recent = cur.ms.slice(-9); const ref = median(recent);
       const wasGap = unv > 0; unv = 0;
       // 八度錯誤修正:偵測落在 ref±12 附近就折回
@@ -205,37 +205,78 @@ const SB = (function () {
       if (split) {
         const keep = jump >= 4 ? cur.ms.length - 0 : cur.ms.length;
         // 把最近 jump 個過渡 frame 從舊音移除
-        if (jump >= 4) { const k = 3; cur.ms.splice(-k); cur.rs.splice(-k); }
-        closeCur(); cur = { t0: f.t, t1: f.t, ms: [m], rs: [f.rms], max: f.rms }; continue;
+        if (jump >= 4) { const k = 3; cur.ms.splice(-k); cur.rs.splice(-k); cur.ts.splice(-k); }
+        closeCur(); cur = { t0: f.t, t1: f.t, ms: [m], rs: [f.rms], ts: [f.t], max: f.rms }; continue;
       }
-      cur.ms.push(m); cur.rs.push(f.rms); cur.t1 = f.t; if (f.rms > cur.max) cur.max = f.rms; if (f.rms >= 0.78 * cur.max) dip = 0;
+      cur.ms.push(m); cur.rs.push(f.rms); cur.ts.push(f.t); cur.t1 = f.t; if (f.rms > cur.max) cur.max = f.rms; if (f.rms >= 0.78 * cur.max) dip = 0;
     }
     closeCur();
-    return segs.map(s => { const a = Math.floor(s.ms.length * 0.2), b = Math.max(a + 1, Math.ceil(s.ms.length * 0.85)); return { t0: s.t0, t1: s.t1, dur: s.t1 - s.t0 + 0.02, m: median(s.ms.slice(a, b)), n: s.ms.length, rs: s.rs }; });
+    // 音高平台切分:同一段裡如果前後兩小段的平均音高差 >= 0.7 個半音(連著唱、沒有停頓的 1~2 半音音階,例如 fa 到 mi),就在變化最大處切開
+    const stepSplit = s => {
+      const L = s.ms.length, W = 8; if (L < 2 * W + 2) return [s];
+      const sm = s.ms.map((v, i) => median(s.ms.slice(Math.max(0, i - 2), i + 3)));
+      const mean = (a, b) => { let t = 0; for (let i = a; i < b; i++) t += sm[i]; return t / (b - a); };
+      let bi = -1, bd = 0;
+      for (let i = W; i <= L - W; i++) { const d = Math.abs(mean(i, i + W) - mean(i - W, i)); if (d > bd) { bd = d; bi = i; } }
+      if (bd < 0.7 || bi < 0) return [s];
+      const cut = (a, b) => ({ t0: s.ts[a], t1: s.ts[b - 1], ms: s.ms.slice(a, b), rs: s.rs.slice(a, b), ts: s.ts.slice(a, b), max: s.max });
+      return stepSplit(cut(0, bi)).concat(stepSplit(cut(bi, L)));
+    };
+    const fin = []; segs.forEach(s => stepSplit(s).forEach(p => fin.push(p)));
+    return fin.map(s => { const a = Math.floor(s.ms.length * 0.2), b = Math.max(a + 1, Math.ceil(s.ms.length * 0.85)); return { t0: s.t0, t1: s.t1, dur: s.t1 - s.t0 + 0.02, m: median(s.ms.slice(a, b)), n: s.ms.length, rs: s.rs, ts: s.ts, ms: s.ms }; });
   }
   function cleanSegs(segs, expectedN, exp) {
-    let s = segs.filter(x => x.dur >= 0.09);
+    let s = segs.slice();
+    // 音與音之間極短(<=0.12s)、音高落在前後兩音之間的段是滑音,先拿掉,數量才算得準
+    for (let again = true; again;) { again = false; for (let i = 1; i + 1 < s.length; i++) { const w = s[i].dur <= 0.10 ? 1.5 : 0.5, lo = Math.min(s[i - 1].m, s[i + 1].m) - w, hi = Math.max(s[i - 1].m, s[i + 1].m) + w; if (s[i].dur <= 0.12 && s[i].m >= lo && s[i].m <= hi) { s.splice(i, 1); again = true; break; } } }
+    s = s.filter(x => x.dur >= 0.085);
     // 只有在偵測到的音比題目多時,才把「音高很近、間隔很小」的相鄰段合併回去(多半是被誤切);
     // 不多的話保留切點,這樣 sol sol / la la 這種同音重複不會被吃掉。
     const mergeAt = k => { const l = s[k], x = s[k + 1]; const m = Object.assign({}, l); m.m = (l.m * l.n + x.m * x.n) / (l.n + x.n); m.n = l.n + x.n; m.t1 = x.t1; m.dur = m.t1 - m.t0 + 0.02; s.splice(k, 2, m); };
     while (s.length > expectedN) {
+      // 先拿掉音與音之間很短的滑音段(音高落在前後兩音之間),再考慮併段
+      let bl = -1; for (let i = 1; i + 1 < s.length; i++) { const w = s[i].dur <= 0.10 ? 1.5 : 0.5, lo = Math.min(s[i - 1].m, s[i + 1].m) - w, hi = Math.max(s[i - 1].m, s[i + 1].m) + w; if (s[i].dur <= 0.16 && s[i].m >= lo && s[i].m <= hi && (bl < 0 || s[i].dur < s[bl].dur)) bl = i; }
+      if (bl >= 0) { s.splice(bl, 1); continue; }
       let k = -1, bg = 1e9;
       for (let i = 0; i + 1 < s.length; i++) { const d = Math.abs(s[i].m - s[i + 1].m), g = s[i + 1].t0 - s[i].t1; if (d < 0.25 && g < 0.06 && g < bg) { bg = g; k = i; } }
       if (k < 0) break; mergeAt(k);
+    }
+    // 偵測到的比題目少:在音高平台變化(>= 0.4 個半音,例如平緩的 fa 到 mi)最明顯處切開,一次一刀,直到數量夠或沒有候選。
+    const summ = (p) => { const a = Math.floor(p.ms.length * 0.2), b = Math.max(a + 1, Math.ceil(p.ms.length * 0.85)); return { t0: p.ts[0], t1: p.ts[p.ts.length - 1], dur: p.ts[p.ts.length - 1] - p.ts[0] + 0.02, m: median(p.ms.slice(a, b)), n: p.ms.length, rs: p.rs, ts: p.ts, ms: p.ms }; };
+    const bestStep = (x) => {
+      const L = x.ms.length, W = 12; if (!x.ts || L < 2 * W) return null;
+      const pre = [0]; x.ms.forEach((v, i) => pre.push(pre[i] + v));
+      const mean = (a, b) => (pre[b] - pre[a]) / (b - a);
+      let bi = -1, bd = 0; for (let i = W; i <= L - W; i++) { const d = Math.abs(mean(i, i + W) - mean(i - W, i)); if (d > bd) { bd = d; bi = i; } }
+      return bi < 0 ? null : { bi, bd };
+    };
+    let guard0 = 0;
+    while (s.length < expectedN && guard0++ < 6) {
+      let bk = -1, bb = null; s.forEach((x, k) => { const r = bestStep(x); if (r && r.bd >= 0.4 && r.bi >= 15 && x.ms.length - r.bi >= 15 && (!bb || x.dur > s[bk].dur + 0.15 || (Math.abs(x.dur - s[bk].dur) <= 0.15 && r.bd > bb.bd))) { bb = r; bk = k; } });
+      if (!bb) break;
+      const x = s[bk], i = bb.bi, cut = (a, b) => summ({ ms: x.ms.slice(a, b), rs: x.rs.slice(a, b), ts: x.ts.slice(a, b) });
+      s.splice(bk, 1, cut(0, i), cut(i, x.ms.length));
     }
     // 偵測到的比題目少,而且題目本來就有「連續同音」:把特別長的段從能量最低處(沒有明顯凹陷就從中間)切開。
     // 只切題目裡有相鄰同音的數量那麼多次,而且只切明顯比一般音長的段,避免把長音當成兩個音。
     if (exp && s.length < expectedN) {
       let rep = 0; for (let i = 1; i < exp.length; i++) if (exp[i] === exp[i - 1]) rep++;
       let guard = 0;
-      while (s.length < expectedN && rep > 0 && guard++ < 6) {
-        const med = median(s.map(x => x.dur)); let k = -1; s.forEach((x, i) => { if (x.dur >= 1.25 * med && x.dur >= 0.8 && (k < 0 || x.dur > s[k].dur)) k = i; });
+      while (s.length < expectedN && rep > 0 && guard++ < 4) {
+        let k = -1; s.forEach((x, i) => { if (x.ms && (k < 0 || x.dur > s[k].dur)) k = i; });
         if (k < 0) break;
-        const x = s[k], L = (x.rs || []).length; let cut = Math.round(L / 2);
-        if (L >= 12) { const sm = x.rs.map((v, i) => { let a = 0, c2 = 0; for (let j = Math.max(0, i - 2); j <= Math.min(L - 1, i + 2); j++) { a += x.rs[j]; c2++; } return a / c2; }); let lo = Math.floor(L * 0.3), hi = Math.ceil(L * 0.7), bi = cut, bv = Infinity; for (let i = lo; i < hi; i++) if (sm[i] < bv) { bv = sm[i]; bi = i; } cut = bi; }
-        const f = cut / Math.max(1, L), tm = x.t0 + (x.t1 - x.t0) * f;
-        const A = Object.assign({}, x, { t1: tm, n: cut, rs: (x.rs || []).slice(0, cut), split: true }), B = Object.assign({}, x, { t0: tm, n: x.n - cut, rs: (x.rs || []).slice(cut), split: true });
-        A.dur = A.t1 - A.t0 + 0.02; B.dur = B.t1 - B.t0 + 0.02; s.splice(k, 1, A, B); rep--;
+        const x = s[k], others = s.filter((_, i) => i !== k).map(o => o.dur), typ = others.length ? Math.max(0.3, Math.min(0.9, median(others))) : 0.5;
+        if (x.dur < 1.35 * typ || x.dur < 0.7) break;
+        const L = x.ms.length, want = Math.min(rep + 1, expectedN - s.length + 1, Math.max(2, Math.round(x.dur / typ)));
+        const sm = x.rs.map((v, i) => { let t = 0, n = 0; for (let j = Math.max(0, i - 2); j <= Math.min(L - 1, i + 2); j++) { t += x.rs[j]; n++; } return t / n; });
+        const cands = []; for (let i = Math.floor(L * 0.15); i < Math.ceil(L * 0.85); i++) if (sm[i] <= sm[i - 1] && sm[i] <= sm[i + 1]) cands.push(i);
+        cands.sort((p, q) => sm[p] - sm[q]); const cuts = [];
+        cands.forEach(i => { if (cuts.length < want - 1 && cuts.every(j => Math.abs(j - i) >= 0.2 / 0.01)) cuts.push(i); });
+        for (let q = 1; cuts.length < want - 1 && q < want; q++) { const i = Math.round(L * q / want); if (cuts.every(j => Math.abs(j - i) >= 8)) cuts.push(i); }
+        cuts.sort((p, q) => p - q); const edges = [0].concat(cuts, [L]), pieces = [];
+        for (let q = 0; q + 1 < edges.length; q++) { const p = { ms: x.ms.slice(edges[q], edges[q + 1]), rs: x.rs.slice(edges[q], edges[q + 1]), ts: x.ts.slice(edges[q], edges[q + 1]) }; if (p.ms.length) pieces.push(summ(p)); }
+        if (pieces.length < 2) break;
+        s.splice(k, 1, ...pieces); rep -= pieces.length - 1;
       }
     }
     while (s.length > expectedN) { let k = 0; s.forEach((x, i) => { if (x.dur < s[k].dur) k = i; }); if (s[k].dur >= 0.3) break; s.splice(k, 1); }
@@ -257,19 +298,19 @@ const SB = (function () {
     return { notes, ok, tot, slope };
   }
   // 動態規劃對齊:把偵測到的音(可能多切、少切、前面混入參考音)對到題目的每個音
-  function align(ps, exp, base, tol) {
-    const N = exp.length, M = ps.length, SKS = 0.6, SKN = 1.4;
+  function align(ps, exp, base, tol, sk) {
+    const N = exp.length, M = ps.length, SKS = 0.6, SKN = 1.4; const skc = j => (sk && sk[j] != null) ? sk[j] : SKS;
     const mc = (i, j) => { const e = Math.abs(fold12(ps[j] - base - exp[i])); return Math.min(e, 1.2) + (e <= tol ? 0 : 0.5); };
     const dp = [], bk = [];
     for (let i = 0; i <= N; i++) { dp.push(new Array(M + 1).fill(Infinity)); bk.push(new Array(M + 1).fill(0)); }
     dp[0][0] = 0;
-    for (let j = 1; j <= M; j++) { dp[0][j] = dp[0][j - 1] + SKS; bk[0][j] = 2; }
+    for (let j = 1; j <= M; j++) { dp[0][j] = dp[0][j - 1] + skc(j - 1); bk[0][j] = 2; }
     for (let i = 1; i <= N; i++) {
       dp[i][0] = dp[i - 1][0] + SKN; bk[i][0] = 1;
       for (let j = 1; j <= M; j++) {
         let b = dp[i - 1][j - 1] + mc(i - 1, j - 1), t = 0;
         const c1 = dp[i - 1][j] + SKN; if (c1 < b) { b = c1; t = 1; }
-        const c2 = dp[i][j - 1] + SKS; if (c2 < b) { b = c2; t = 2; }
+        const c2 = dp[i][j - 1] + skc(j - 1); if (c2 < b) { b = c2; t = 2; }
         dp[i][j] = b; bk[i][j] = t;
       }
     }
@@ -291,6 +332,8 @@ const SB = (function () {
   }
   function grade(segs, exp, tol) {
     tol = tol || 0.5; const N = exp.length, ps = segs.map(s => s.m);
+    // 很短、音高落在前後兩音之間的段多半是音與音之間的滑音,略過它的成本比較低
+    const sk = segs.map((s, j) => { if (s.dur > 0.16 || j === 0 || j === segs.length - 1) return null; const lo = Math.min(segs[j - 1].m, segs[j + 1].m) - 0.5, hi = Math.max(segs[j - 1].m, segs[j + 1].m) + 0.5; return (s.m >= lo && s.m <= hi) ? 0.15 : null; });
     const res = { n: segs.length, N, notes: [], allOk: false, slope: 0, count: segs.length, extra: 0, base: NaN, firstBase: false };
     if (!segs.length) return res;
     // 候選 do:每個偵測音 × 每個題目音;以最小對齊成本選,平手時偏好「第一個音當基準」
@@ -298,13 +341,13 @@ const SB = (function () {
     const tried = {};
     for (let j = 0; j < ps.length; j++) for (let i = 0; i < N; i++) {
       const base = ps[j] - exp[i]; const key = Math.round(fold12(base) * 20); if (tried[key]) continue; tried[key] = 1;
-      const a = align(ps, exp, base, tol); const first = (j === 0 && i === 0);
+      const a = align(ps, exp, base, tol, sk); const first = (j === 0 && i === 0);
       const score = a.cost - (first ? 0.15 : 0);
       if (!best || score < best.score) best = { score, base, a, first };
     }
     const ev = evalAsg(ps, exp, best.base, best.a.asg, tol);
     // 有些情況第一個音當基準本身就全對,優先採用
-    const a0 = align(ps, exp, ps[0] - exp[0], tol), ev0 = evalAsg(ps, exp, ps[0] - exp[0], a0.asg, tol);
+    const a0 = align(ps, exp, ps[0] - exp[0], tol, sk), ev0 = evalAsg(ps, exp, ps[0] - exp[0], a0.asg, tol);
     const use = (ev0.ok >= ev.ok) ? { ev: ev0, base: ps[0] - exp[0], asg: a0.asg } : { ev, base: best.base, asg: best.a.asg };
     res.notes = use.ev.notes; res.slope = use.ev.slope; res.base = use.base; res.firstBase = (use.base === ps[0] - exp[0]);
     const used = use.asg.filter(x => x >= 0).length; res.extra = Math.max(0, segs.length - used);

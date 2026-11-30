@@ -24,6 +24,7 @@
   .btn{font-family:inherit;font-size:15px;border-radius:10px;border:1.5px solid var(--line);background:#2b3f4a;color:var(--paper);padding:9px 16px;cursor:pointer;-webkit-tap-highlight-color:transparent}
   .btn:disabled{opacity:.45;cursor:default}
   .btn.pri{background:var(--teal);border-color:var(--teal)}
+  #confirm{font-size:20px;font-weight:700;min-height:54px;width:100%;margin:6px 0 2px}
   .btn.tealt{background:var(--teal-bright);border-color:var(--teal-bright);color:#0d1f1d;font-weight:700}
   .btn.ch.sel{border-color:var(--teal-bright);background:#1e4f4a}
   .btn.bok{background:var(--green);border-color:var(--green);color:#0d1f1d}
@@ -49,6 +50,8 @@
   .slots{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0}
   .slot{width:44px;height:44px;border-radius:10px;border:1.5px dashed var(--line);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px;color:var(--muted)}
   .slot.fill{border-style:solid;color:var(--paper)}
+  .slots.answering .slot.fill{cursor:pointer}
+  .slot.cur{border-color:#E8A33D;border-style:solid;color:#E8A33D}
   .slot.ok{border-color:var(--green);color:var(--green)}
   .slot.bad{border-color:var(--danger);color:var(--danger)}
   .cele{position:fixed;inset:0;pointer-events:none;z-index:60;overflow:hidden}
@@ -76,15 +79,17 @@
     <div class="brand">TCMC · 首調 SOLFÈGE</div>
     <h1>首調練習(一)do re mi 聽辨</h1>
     <div class="en">MOVABLE DO: DO RE MI LISTEN · TRIAL</div>
-    <span class="badge">草稿 · 五級 · 免麥克風(第五級名曲)</span>
+    <span class="badge">草稿 · 四級 · 免麥克風</span>
   </header>
 
   <div class="card">
     <h2>這一頁練什麼</h2>
     <div class="note">練「聽到旋律,指出首調唱名」。先給前導和弦 I - V7 - I,讓耳朵找到 do;再播一段短旋律(第一級只用 do re mi 三個音)。聽完後,從七個唱名裡依序點出你聽到的音;揭曉答案並播一次正確旋律讓你對照。</div>
-    <div class="note">只聽不唱,不需要麥克風。每題都可不限次重聽,沒有時間壓力;答對有獎勵,答錯會播正確旋律讓你再聽一次,可以再試;也可以點「要聽答案嗎」,聽人聲把正確旋律唱一次。八格對應八題:綠色是答對、紅色要再練。五個級別可自由選起點;同一輪 8 題全對,會提示前往下一級。</div>
-    <div class="note">下方設定可選男聲或女聲示範(音域不同),以及十二個調的起音。勾選「每題換一個起音」,答完一題自動換調,避免記住固定音高。</div>
-    <div class="note">第一級旋律只用 do re mi,第二級加入 fa sol,第三級加入 la ti;第四級擴到兩個八度,唱名旁的上、下加點標示高低八度作參考;第五級聽世界名曲片段,會顯示曲名。作答時從唱名鈕依序點出,考的是首調唱名,同唱名不同八度都算對,練的是真的聽出來,不是猜範圍。</div>
+    <div class="note">只聽不唱,不需要麥克風。每題都可不限次重聽,沒有時間壓力;答對有獎勵,答錯會播正確旋律讓你再聽一次,可以再試;也可以點「要聽答案嗎」,聽人聲把正確旋律唱一次。八格對應八題:綠色是答對、紅色要再練。四個級別可自由選起點;同一輪 8 題全對,會提示前往下一級。</div>
+    <div class="note">下方設定可選男聲或女聲示範(音域不同),以及起音(限 C、D♭、D、E♭、E 五個調)。勾選「每題換一個起音」,答完一題自動換調,避免記住固定音高。</div>
+    <div class="note">第一級旋律只用 do re mi,第二級加入 fa sol,第三級加入 la ti;第四級擴到兩個八度,唱名旁的上、下加點標示高低八度作參考。作答時從唱名鈕依序點出,考的是首調唱名,同唱名不同八度都算對,練的是真的聽出來,不是猜範圍。</div>
+    <div class="note">使用手冊:<a href="manual-zh.pdf">中文</a> · <a href="manual-en.pdf">User guide (EN)</a></div>
+    <div class="note">想聽世界名曲:請到獨立頁 <a href="https://tcmctw.github.io/famous-melodies-listen/index.html">世界名曲聽首調</a>(48 首名曲,另有指定曲目)。</div>
   </div>
 
   <div class="card">
@@ -94,7 +99,7 @@
       <button type="button" class="btn ch sel" id="vof">女聲</button>
       <button type="button" class="btn ch" id="vom">男聲</button>
     </div>
-    <div class="cap grp">起音(do 的高度,十二個調)</div>
+    <div class="cap grp" id="keyscap">起音(do 的高度,限 C、D♭、D、E♭、E 五調)</div>
     <div class="controls" id="keys"></div>
     <div class="cap"><label class="autokey-hl" style="cursor:pointer"><input type="checkbox" id="autokey"><span>每題換一個起音(答完一題自動換調)</span></label></div>
     <div class="cap grp">級別</div>
@@ -103,7 +108,6 @@
       <button type="button" class="btn ch" id="lv2">二、加 fa sol</button>
       <button type="button" class="btn ch" id="lv3">三、加 la ti</button>
       <button type="button" class="btn ch" id="lv4">四、兩個八度</button>
-      <button type="button" class="btn ch" id="lv5">五、世界名曲</button>
     </div>
     <div class="cap grp">成績</div>
     <div id="score">已唱 0 / 8 題,唱準 0 題。</div>
@@ -121,6 +125,7 @@
     <div id="idarea" hidden>
       <div class="cap grp">聽到的是哪幾個音?依序點唱名</div>
       <div class="slots" id="slots"></div>
+      <div class="controls"><button type="button" class="btn pri" id="confirm" hidden>確認</button></div>
       <div class="choices">
         <button type="button" class="btn ch" data-s="do">do<span class="num">1</span></button>
         <button type="button" class="btn ch" data-s="re">re<span class="num">2</span></button>
@@ -134,7 +139,7 @@
     </div>
     <div class="verdict" id="fb"></div>
     <div class="note" id="suggest" hidden></div>
-    <div class="controls"><button type="button" class="btn tealt" id="singans" hidden>要聽答案嗎</button><button type="button" class="btn pri" id="next" hidden>下一題</button></div>
+    <div class="controls"><button type="button" class="btn tealt" id="singans" hidden>要聽答案嗎</button><button type="button" class="btn tealt" id="retry" hidden>再答一次</button><button type="button" class="btn pri" id="next" hidden>下一題</button></div>
   </div>
 
   <div class="card" id="sumcard" hidden>
@@ -145,6 +150,8 @@
 
   <footer>
     <span>首調練習(一)do re mi 聽辨 · 試用版 Movable-Do Listen Trial</span><br>
+    <span><a href="manual-zh.pdf">使用手冊(中文)</a> · <a href="manual-en.pdf">User guide (EN)</a></span><br>
+    <span><a href="https://tcmctw.github.io/famous-melodies-listen/index.html">世界名曲聽首調</a> · Famous Melodies Listen</span><br>
     <span>台灣合唱音樂中心 TCMC 製作 · © 2026 朱元雷 Ray Chu · <a href="https://creativecommons.org/licenses/by-nc/4.0/deed.zh-hant">CC BY-NC 4.0</a></span>
   </footer>
 </div>
@@ -188,42 +195,50 @@ const LEVELS = {
   4: [  // 兩個八度(草稿提案,待 Ray 審):主和弦分解轉位對比 → 八度音階 → 跨八度跳進
     [-5, 0, 4, 7], [0, 4, 7, 12], [-5, 0, 4, 7, 12], [0, 2, 4, 5, 7, 9, 11, 12],
     [12, 11, 9, 7, 5, 4, 2, 0], [-5, -3, -1, 0, 2, 4], [7, 9, 11, 12, 14, 16, 17, 19], [19, 16, 12, 7, 4, 0, -5]
-  ],
-  5: []  // 第五級:世界名曲片段,每輪從 SONG_FRAGS 抽 8 段
+  ]
 };
-// 名曲片段(m=相對 do 半音位移;d=拍長,四分=1;音高與節奏均依下列來源逐音轉寫對核)
-const SONG_FRAGS = [
-  // Auld Lang Syne 友誼地久天長(蘇格蘭傳統,1788;音高:pianumero.com/song/auld-lang-syne 逐音相符;音高+節奏:jianpu.space songList/634a81c66e8f5d98d60ff18b)
-  { t: 'Auld Lang Syne 友誼地久天長', m: [-5, 0, 0, 0, 4, 2, 0, 2], d: [1, 1.5, 0.5, 1, 1, 1.5, 0.5, 1] },
-  { t: 'Auld Lang Syne 友誼地久天長', m: [9, 7, 4, 4, 0, 2, 0, 2], d: [1, 1.5, 0.5, 1, 1, 1.5, 0.5, 1] },
-  { t: 'Auld Lang Syne 友誼地久天長', m: [4, 0, -3, -3, -5, 0], d: [1, 1.5, 0.5, 1, 1, 3] },
-  // Ode to Joy 快樂頌(貝多芬第九,1824;音高:everyinstrument.com/ode-to-joy/piano 逐音相符;音高+節奏:jianpu.space songList/63274abb371e85fb54a8affb)
-  { t: 'Ode to Joy 快樂頌', m: [4, 4, 5, 7, 7, 5, 4, 2], d: [1, 1, 1, 1, 1, 1, 1, 1] },
-  { t: 'Ode to Joy 快樂頌', m: [0, 0, 2, 4, 4, 2, 2], d: [1, 1, 1, 1, 1.5, 0.5, 2] },
-  { t: 'Ode to Joy 快樂頌', m: [2, 2, 4, 0, 2, 4, 5, 4], d: [1, 1, 1, 1, 1, 0.5, 0.5, 1] },
-  { t: 'Ode to Joy 快樂頌', m: [0, 2, 4, 5, 4, 2, 0, 2, -5], d: [1, 1, 0.5, 0.5, 1, 1, 1, 1, 2] },
-  // Twinkle Twinkle 小星星(法國傳統曲調,1761;音高:everyinstrument.com/twinkle-twinkle-little-star/piano 逐音相符;音高+節奏:jianpu.space songList/3)
-  { t: 'Twinkle Twinkle 小星星', m: [0, 0, 7, 7, 9, 9, 7], d: [1, 1, 1, 1, 1, 1, 2] },
-  { t: 'Twinkle Twinkle 小星星', m: [5, 5, 4, 4, 2, 2, 0], d: [1, 1, 1, 1, 1, 1, 2] },
-  { t: 'Twinkle Twinkle 小星星', m: [7, 7, 5, 5, 4, 4, 2], d: [1, 1, 1, 1, 1, 1, 2] },
-  // 望春風(鄧雨賢 1933;音高三來源相符:akhun.co/notes/songs/望春風、jianpu.space songList/6338653dca84127578956c62、guitarlu.net/jianpu-songs.html(盧家宏編);節奏依 jianpu.space)
-  { t: '望春風', m: [-5, -5, -3, 0, 2, 0, 2, 4], d: [1.5, 0.5, 1, 1, 1, 0.5, 0.5, 2] },
-  { t: '望春風', m: [7, 4, 4, 2, 0, 2], d: [1.5, 0.5, 0.5, 1, 1, 3] },
-  { t: '望春風', m: [4, 7, 7, 4, 7, 0, 2, 2], d: [1.5, 0.5, 1, 0.5, 0.5, 1.5, 0.5, 2] },
-  { t: '望春風', m: [-5, 4, 4, 2, 0], d: [1.5, 0.5, 1, 1, 3] }
-  // 待核:Loch Lomond(pianumero 音高已核對,缺節奏來源)、Auld Lang Syne 第二句(音高已核,中文版式變體缺節奏來源)、Amazing Grace(jianpu.space 記譜為變體待查)、茉莉花/雨夜花(未查)
-];
 let SONG_TITLES = [];   // 本輪 8 段的曲名(與 ITEMS 平行)
 let SONG_DURS = [];     // 本輪 8 段的節奏(拍長,與 ITEMS 平行)
+let SONG_BPMS = [];     // 本輪 8 段各自的 BPM(11-28 照 Ray 原檔速度記號;無記號 90)
+let SONG_GAPS = [];     // 本輪 8 段各自的中途休止(第 i 音後額外休止拍數;11-28 Ray 原檔休止符)
 let level = 1;
 let ITEMS = LEVELS[1];
 
 let ac = null;
 function audioCtx() {
-  if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
-  if (ac.state === 'suspended') void ac.resume();
+  if (!ac) {
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    try { ac.onstatechange = () => { if (ac.state !== 'running') showSoundHint(true); else showSoundHint(false); }; } catch (e) {}
+  }
+  if (ac.state !== 'running') { try { const p = ac.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
   return ac;
 }
+// Safari/iMac:瀏覽器要使用者動作後才給聲音;重新整理後 AudioContext 一開始是 suspended/interrupted。
+// 每次點擊/按鍵都 resume() 並播一個無聲小緩衝來解鎖;播放鈕會等到 running 才排音,避免音被排在舊時間而漏掉。
+let sndHint = null;
+function showSoundHint(on) {
+  if (on) {
+    if (sndHint || !document.body) return;
+    sndHint = document.createElement('div');
+    sndHint.textContent = '🔈 沒聽到聲音?點一下畫面任何地方開啟聲音';
+    sndHint.style.cssText = 'position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:#2e7d32;color:#fff;padding:10px 16px;border-radius:22px;font-size:16px;z-index:9999;box-shadow:0 2px 8px #0004';
+    document.body.appendChild(sndHint);
+  } else if (sndHint) { sndHint.remove(); sndHint = null; }
+}
+function unlockAudio() {
+  return new Promise(res => {
+    let c;
+    try { c = audioCtx(); } catch (e) { res(false); return; }
+    try { const b = c.createBuffer(1, 1, 22050), sr = c.createBufferSource(); sr.buffer = b; sr.connect(c.destination); sr.start(0); } catch (e) {}
+    if (c.state === 'running') { showSoundHint(false); res(true); return; }
+    let done = false;
+    const fin = () => { if (done) return; done = true; if (c.state === 'running') showSoundHint(false); else showSoundHint(true); res(c.state === 'running'); };
+    try { const p = c.resume(); if (p && p.then) p.then(fin, fin); } catch (e) {}
+    setTimeout(fin, 700);
+  });
+}
+['pointerdown', 'touchstart', 'touchend', 'mousedown', 'click', 'keydown'].forEach(ev =>
+  document.addEventListener(ev, () => { if (!ac || ac.state !== 'running') void unlockAudio(); }, true));
 function tone(freq, t, dur, amp) {
   const c = audioCtx();
   const g = c.createGain();
@@ -260,11 +275,12 @@ function playItem(withChord) {
   if (withChord) {
     cur = playCadence(t0);
   }
-  const BEAT = 0.6667; // t90:一拍 0.6667 秒(Ray 11-27 選定;11-26 舊基準 0.42=143BPM 太快)
+  const BEAT = 60 / ((level === 5 && SONG_BPMS[itemIdx]) || 90); // 每段各自 BPM(11-28 照 Ray 原檔;預設 90=0.6667s/拍)
   const durs = (level === 5 && SONG_DURS[itemIdx]) ? SONG_DURS[itemIdx] : null;
   mel.forEach((f, i) => {
     const dur = durs ? Math.max(durs[i] * BEAT, 0.12) : (i === mel.length - 1 ? 1 : 0.55);
-    tone(f, cur, Math.max(dur - 0.04, 0.1), 0.55); cur += dur;
+    tone(f, cur, Math.max(dur - 0.04, 0.1), 0.55);
+    cur += dur + ((durs && SONG_GAPS[itemIdx] && SONG_GAPS[itemIdx][i]) || 0) * BEAT;
   });
   return (cur - t0) + 0.6;
 }
@@ -278,19 +294,41 @@ let itemKey = [];      // note names for current item
 let results = [];      // per item: true/false
 let points = 0;
 let idPicks = [];
+let graded = false; // 按「確認」才判定;判定後鎖定
+let pickCursor = -1;      // 11-29 Ray:作答中點已填的格子可單格修改;-1=接續填下一格
+const resolvedOK = new Set(); // 11-29 Ray:答錯可重答到對;第一次答錯、重答答對的題(成績仍記第一次)
 
-function markKeys() { document.querySelectorAll('#keys .btn').forEach(x => x.classList.toggle('sel', Number(x.dataset.k) === keyIdx)); }
+// 11-29 Ray 調性政策:「有原調的用原調性,其他的不要用 Gb~B;F 調也避開」→ 非原調歌限 C,Db,D,Eb,E;原調歌鎖定原調
+const LOW5 = [0, 1, 2, 3, 4]; // C Db D Eb E
+// 公認原調(parent-major,小調取其關係大調;來源:IMSLP/Wikipedia/hymnary/stillenacht.at 等查證;查不到或無固定調者不入表)
+const ORIG_KEY = { 'ode-to-joy': 2, 'minuet-in-g': 7, 'brahms-lullaby': 3, 'blue-danube': 2, 'bridal-chorus': 10, 'eine-kleine': 7, 'zarathustra': 0, 'new-bach-prelude': 0, 'new-beethoven-5th': 3, 'new-canon-in-d': 2, 'new-gran-vals': 9, 'new-moonlight': 10, 'new-mozart-40': 5, 'mountain-king': 2, 'silent-night': 2, 'jingle-bells': 7, 'joy-to-the-world': 2, 'hark-the-herald': 5, 'o-sole-mio': 7, 'swanee-river': 2 };
+let SONG_IDS = [];      // 本輪 8 段的 slug(與 ITEMS 平行,L5 專用)
+function allowedKeys() {
+  if (level === 5 && SONG_IDS[itemIdx] !== undefined && ORIG_KEY[SONG_IDS[itemIdx]] !== undefined) return [ORIG_KEY[SONG_IDS[itemIdx]]];
+  return LOW5;
+}
+function markKeys() {
+  const allow = allowedKeys();
+  document.querySelectorAll('#keys .btn').forEach(x => {
+    const k = Number(x.dataset.k);
+    x.classList.toggle('sel', k === keyIdx);
+    x.disabled = !allow.includes(k);
+  });
+  const cap = $('keyscap');
+  if (cap) cap.textContent = allow.length === 1 ? ('原調 ' + KEY_LABELS[allow[0]] + ' 調(此曲固定原調)') : '起音(do 的高度,限 C、D♭、D、E♭、E 五調)';
+}
 KEY_LABELS.forEach((label, i) => {
   const b = document.createElement('button');
   b.type = 'button'; b.className = 'btn ch' + (i === keyIdx ? ' sel' : ''); b.textContent = label; b.dataset.k = i;
-  b.onclick = () => { keyIdx = i; markKeys(); renderMel(); };
+  b.onclick = () => { keyIdx = i; markKeys(); itemKey = ITEMS[itemIdx].map(d => level >= 4 ? noteAt(keyIdx + d, VOICES[voice].oct) : keyNotes(keyIdx, VOICES[voice].oct)[d]); }; // 11-28 同上:換調不重置作答
   $('keys').appendChild(b);
 });
 function setVoice(v) {
   voice = v;
   $('vof').classList.toggle('sel', v === 'female');
   $('vom').classList.toggle('sel', v === 'male');
-  renderMel();
+  // 11-28 Ray:同一題換聲部只是換播放音色,不重置作答/計分 — 只重算音高,不呼叫 renderMel
+  itemKey = ITEMS[itemIdx].map(d => level >= 4 ? noteAt(keyIdx + d, VOICES[voice].oct) : keyNotes(keyIdx, VOICES[voice].oct)[d]);
 }
 $('vof').onclick = () => setVoice('female');
 $('vom').onclick = () => setVoice('male');
@@ -302,7 +340,6 @@ function setLevel(v) {
   $('lv2').classList.toggle('sel', v === 2);
   $('lv3').classList.toggle('sel', v === 3);
   $('lv4').classList.toggle('sel', v === 4);
-  $('lv5').classList.toggle('sel', v === 5);
   resetItems(false);
 }
 function unlockL2() {
@@ -320,20 +357,13 @@ function unlockL4() {
   $('lv4').disabled = false;
   $('lv4').textContent = '四、兩個八度';
 }
-function unlockL5() {
-  try { localStorage.setItem('mdl-l5', '1'); } catch (e) {}
-  $('lv5').disabled = false;
-  $('lv5').textContent = '五、世界名曲';
-}
 $('lv1').onclick = () => setLevel(1);
 $('lv2').onclick = () => setLevel(2);
 $('lv3').onclick = () => setLevel(3);
 $('lv4').onclick = () => setLevel(4);
-$('lv5').onclick = () => setLevel(5);
 if (localStorage.getItem('mdl-l2')) unlockL2();
 if (localStorage.getItem('mdl-l3')) unlockL3();
 if (localStorage.getItem('mdl-l4')) unlockL4();
-if (localStorage.getItem('mdl-l5')) unlockL5();
 
 // 第四級作答鈕:15 個音,像鋼琴由低到高、由左到右連續一排(空間不夠自然換行,順序不中斷);八度用上、下加點標示
 const SYL2NUM = { do: 1, re: 2, mi: 3, fa: 4, sol: 5, la: 6, ti: 7 };
@@ -341,7 +371,8 @@ function dotWrap(txt, oct) {
   return oct === 0 ? txt : `<span class="sylmark">${txt}<i class="dot ${oct > 0 ? 'up' : 'dn'}"></i></span>`;
 }
 function sylMark(off) {
-  const [syl, oct] = OFF2SYL[off];
+  const ent = OFF2SYL[off] || [OFF2SYL[((off % 12) + 12) % 12][0], Math.floor(off / 12)]; // 11-29 月光低 mi(-8)等格外音:唱名照同音名,加點照八度
+  const [syl, oct] = ent;
   return dotWrap(syl, oct) + `<span class="num">${dotWrap(String(SYL2NUM[syl]), oct)}</span>`;
 }
 (function buildChoices4() {
@@ -368,6 +399,9 @@ function renderMel() {
   $('idarea').querySelector('.choices').hidden = level >= 4;
   $('choices4').hidden = level < 4;
   const m = ITEMS[itemIdx];
+  const allow = allowedKeys();
+  if (!allow.includes(keyIdx)) keyIdx = allow[0]; // 調性政策:進入鎖調曲或非五調時收斂
+  markKeys();
   itemKey = m.map(d => level >= 4 ? noteAt(keyIdx + d, VOICES[voice].oct) : keyNotes(keyIdx, VOICES[voice].oct)[d]);
   $('mel').innerHTML = m.map(d => `<span class="syl unknown" data-d="${d}">?</span>`).join('');
   $('fb').innerHTML = '';
@@ -376,15 +410,23 @@ function renderMel() {
   $('play').disabled = false;
   $('idarea').hidden = true;
   idPicks = [];
+  graded = false; $('confirm').hidden = true;
+  pickCursor = -1;
+  $('retry').hidden = true;
   renderSlots(m.length);
   renderDots();
   $('qtitle').textContent = level === 5 ? `第 ${itemIdx + 1} 題:${SONG_TITLES[itemIdx]}` : `第 ${itemIdx + 1} 題`;
   $('qhint').textContent = level >= 4
-    ? '按播放,聽前導和弦 I - V7 - I 和旋律;聽完依序點出你聽到的唱名,高低八度會用上、下加點標示作參考,同唱名不同八度都算對。可以不限次重聽。'
-    : '按播放,聽前導和弦 I - V7 - I 和旋律;聽完從七個唱名依序點出你聽到的音。可以不限次重聽。';
+    ? '按播放,聽前導和弦 I - V7 - I 和旋律;聽完依序點出你聽到的唱名,高低八度會用上、下加點標示作參考,同唱名不同八度都算對。可以不限次重聽;點已填的格子可以修改那一格。全部填完後,按「確認」才會判定,按之前還能改。'
+    : '按播放,聽前導和弦 I - V7 - I 和旋律;聽完從七個唱名依序點出你聽到的音。可以不限次重聽;點已填的格子可以修改那一格。全部填完後,按「確認」才會判定,按之前還能改。';
 }
 function renderSlots(n) {
-  $('slots').innerHTML = Array.from({ length: n }, () => '<span class="slot">·</span>').join('');
+  const s = $('slots');
+  s.innerHTML = Array.from({ length: n }, () => '<span class="slot">·</span>').join('');
+  s.classList.add('answering'); // 作答中:已填的格子可點了改(揭曉後移除即鎖定)
+}
+function markSlotCursor() {
+  [...$('slots').children].forEach((el, i) => el.classList.toggle('cur', i === pickCursor));
 }
 
 function miniCelebrate() {
@@ -429,12 +471,29 @@ function pickMatch(key, i) {
   return key === SOL[ITEMS[itemIdx][i]];
 }
 function handlePick(key, btn) {
-  if (idPicks.length >= ITEMS[itemIdx].length) return;
-  idPicks.push(key);
+  const len = ITEMS[itemIdx].length;
+  if (graded) return; // 按確認判定後鎖定,要改就走重答
   const slots = [...$('slots').children];
-  slots[idPicks.length - 1].innerHTML = pickLabel(key);
-  slots[idPicks.length - 1].classList.add('fill');
-  if (idPicks.length === ITEMS[itemIdx].length) {
+  let pos;
+  if (pickCursor >= 0 && pickCursor < idPicks.length) { pos = pickCursor; idPicks[pos] = key; } // 單格修改
+  else if (idPicks.length >= len) { pos = len - 1; idPicks[pos] = key; } // 填滿尚未確認:再點唱名=取代最後一格
+  else { pos = idPicks.length; idPicks.push(key); }
+  pickCursor = (pickCursor >= 0 && pos + 1 < idPicks.length) ? pos + 1 : -1; // 改完往下一格,到尾回接續
+  if (idPicks.length >= len) pickCursor = -1; // 已填滿:改完不再往下跳,避免誤蓋下一格
+  slots[pos].innerHTML = pickLabel(key);
+  slots[pos].classList.add('fill');
+  markSlotCursor();
+  $('confirm').hidden = idPicks.length < len; // 填滿後出現「確認」,按下才判定
+}
+function gradePicks() {
+  const len = ITEMS[itemIdx].length;
+  const slots = [...$('slots').children];
+  if (graded || idPicks.length < len) return;
+  graded = true;
+  $('confirm').hidden = true;
+  {
+    pickCursor = -1;
+    $('slots').classList.remove('answering');
     const ok = idPicks.every((k, i) => pickMatch(k, i));
     idPicks.forEach((k, i) => slots[i].classList.add(pickMatch(k, i) ? 'ok' : 'bad'));
     // 作答後揭曉:顯示正確唱名(第四級含八度加點)
@@ -447,21 +506,68 @@ function handlePick(key, btn) {
       if (ITEMS[itemIdx].some(d => d >= 12)) regs.push('高音區');
       extra = `<div class="cap">小提醒:這段旋律其實在${regs.join('、')}(唱名旁的加點有標示);同唱名不同八度也算對,不扣分。</div>`;
     }
+    if (results.length > itemIdx) { judgeRetry(ok); return; } // 11-29 重答或已答題再練:判定但不計分
     closeItem(ok, '再聽一次揭曉的旋律:聽聽看每個音是哪個唱名。', extra);
-    if (!ok) { $('singans').hidden = false; }
+    if (!ok) { $('singans').hidden = false; $('retry').hidden = false; } // 11-29 Ray:答錯可重答到對
+    replayDemo();
+  }
+}
+// 11-29 Ray:重答判定——成績只記第一次;重答答對才開放下一題
+function judgeRetry(ok) {
+  if (results[itemIdx] === true) { // 已答對的題再練:維持答對,不計分、不擋下一題
+    ding(ok);
+    $('fb').innerHTML = ok
+      ? '<span class="tok"><strong>答對了!</strong></span><span class="cap">這題已答對過,練習作答不計分。</span>'
+      : '<span class="cap">這題已答對過,成績維持答對;聽聽正確旋律再練。</span>';
+    $('next').hidden = itemIdx >= ITEMS.length - 1;
+    if (!ok) replayDemo();
+    return;
+  }
+  if (ok) {
+    resolvedOK.add(itemIdx);
+    ding(true);
+    $('fb').innerHTML = '<span class="tok"><strong>答對了!</strong></span><span class="cap">這題是重答答對的,成績以第一次作答計。</span>';
+    $('next').hidden = itemIdx >= ITEMS.length - 1;
+    $('retry').hidden = true;
+    $('singans').hidden = true;
+  } else {
+    ding(false);
+    $('fb').innerHTML = '<span class="tbad"><strong>還不對,</strong></span><span class="cap">再聽一次揭曉的旋律,然後按「再答一次」。成績以第一次作答計。</span>';
+    $('retry').hidden = false;
+    $('singans').hidden = false;
     replayDemo();
   }
 }
 document.querySelectorAll('#idarea .choices .btn').forEach(b => { b.onclick = () => handlePick(b.dataset.s, b); });
 document.querySelectorAll('#choices4 .btn').forEach(b => { b.onclick = () => handlePick(b.dataset.off, b); });
+// 11-29 Ray:作答中點已填的格子可重填該格(填滿自動判定前都有效);點下一個空格回接續模式
+$('slots').onclick = (e) => {
+  const slot = e.target.closest('.slot');
+  if (!slot) return;
+  const i = [...$('slots').children].indexOf(slot);
+  if (i < 0) return;
+  if (graded) return; // 揭曉後鎖定
+  if (i < idPicks.length) pickCursor = i;
+  else if (i === idPicks.length) pickCursor = -1;
+  else return;
+  markSlotCursor();
+};
+$('confirm').onclick = () => gradePicks();
+$('retry').onclick = () => { // 重答同一題:重聽後重新作答;成績以第一次計
+  idPicks = []; pickCursor = -1; graded = false; $('confirm').hidden = true;
+  $('fb').innerHTML = '';
+  $('next').hidden = true;
+  $('retry').hidden = true;
+  $('singans').hidden = true;
+  $('mel').innerHTML = ITEMS[itemIdx].map(d => `<span class="syl unknown" data-d="${d}">?</span>`).join('');
+  renderSlots(ITEMS[itemIdx].length);
+  $('idarea').hidden = false; // 已聽過也揭曉過,直接給作答區;仍可再按播放重聽
+};
 
 function closeItem(ok, hintIfBad, extraHtml) {
+  if (results.length > itemIdx) return; // 11-28 同題重複結算不計分(換聲部/換調重聽同題不算下一題)
   results.push(ok);
   renderDots();
-  if (level === 5 && results.filter(r => !r).length === 2 && $('suggest').hidden) {
-    $('suggest').innerHTML = '這些曲子可能有點難,要不要先到第四級練練?想繼續挑戰也可以。<br><button type="button" class="btn" style="margin-top:8px" onclick="setLevel(4);document.getElementById(\'qcard\').scrollIntoView({behavior:\'smooth\'})">去第四級</button>';
-    $('suggest').hidden = false;
-  }
   if (ok) { points++; miniCelebrate(); ding(true); }
   updateScore();
   const done = results.length, okN = results.filter(Boolean).length;
@@ -470,14 +576,11 @@ function closeItem(ok, hintIfBad, extraHtml) {
     : `<span class="tbad"><strong>沒關係,</strong></span><span class="cap">${hintIfBad}</span>`)
     + (extraHtml || '')
     + `<div class="cap">目前答對 ${okN} 題 / 已答 ${done} 題。</div>`;
-  $('next').hidden = itemIdx >= ITEMS.length - 1;
+  $('next').hidden = itemIdx >= ITEMS.length - 1 || !ok; // 11-29 Ray:答錯要重答到對才能按下一題
   if (done === ITEMS.length) {
     const okAll = results.filter(Boolean).length;
     if (okAll === ITEMS.length && level === 4) {
-      unlockL5();
-      $('sumtext').innerHTML = '8 題全對!第五級「世界名曲」開放了。<br><button type="button" class="btn pri" style="margin-top:10px" onclick="setLevel(5);document.getElementById(\'qcard\').scrollIntoView({behavior:\'smooth\'})">進入第五級</button>';
-    } else if (okAll === ITEMS.length && level === 5) {
-      $('sumtext').innerHTML = '這一輪 8 題全對,可以開始唱了!<br><button type="button" class="btn pri" style="margin-top:10px" onclick="location.href=\'https://tcmctw.github.io/movable-do-trial/\'">去開口唱</button>';
+      $('sumtext').innerHTML = '8 題全對!四個級別都完成了。接下來可以到「世界名曲聽首調」,用 48 首世界名曲再練。<br><button type="button" class="btn pri" style="margin-top:10px" onclick="location.href=\'https://tcmctw.github.io/famous-melodies-listen/index.html\'">去世界名曲聽首調</button>';
     } else if (okAll === ITEMS.length && level === 3) {
       unlockL4();
       $('sumtext').innerHTML = '8 題全對!第四級「兩個八度」開放了。<br><button type="button" class="btn pri" style="margin-top:10px" onclick="setLevel(4);document.getElementById(\'qcard\').scrollIntoView({behavior:\'smooth\'})">進入第四級</button>';
@@ -516,7 +619,7 @@ function fetchBuf(url) {
   const c = audioCtx();
   return fetch(url)
     .then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.arrayBuffer(); })
-    .then(ab => c.decodeAudioData(ab));
+    .then(ab => new Promise((ok, bad) => { const p = c.decodeAudioData(ab, ok, bad); if (p && p.then) p.then(ok, bad); }));
 }
 // 依示範聲部選檔:男聲優先 answer-bass-<調>,檔案不存在時降級回女聲檔;回傳實際用到的聲部以選對起音表
 function loadAnswer(keyId, voice) {
@@ -528,6 +631,7 @@ function loadAnswer(keyId, voice) {
   return ansBufs[cacheKey];
 }
 async function playSungAnswer() {
+  await unlockAudio();
   const keyId = ANSWER_KEYS[keyIdx];
   const btn = $('singans');
   btn.disabled = true; btn.textContent = '人聲答案載入中…';
@@ -540,25 +644,32 @@ async function playSungAnswer() {
     const c = audioCtx();
     const offs = level >= 4 ? ITEMS[itemIdx] : ITEMS[itemIdx].map(d => DEG2OFF[d]);
     const durs = (level === 5 && SONG_DURS[itemIdx]) ? SONG_DURS[itemIdx] : null;
-    const BEAT = 0.6667; // t90(與題目旋律同基準)
+    const BEAT = durs ? 1.0 : 60 / ((level === 5 && SONG_BPMS[itemIdx]) || 90); // 11-29 Ray:人聲答案固定 ♩=60,與題目旋律 BPM 脫鉤,方便跟唱;L1-4 維持原速
     let t = c.currentTime + 0.15;
     offs.forEach((off, i) => {
-      const g = OFF2GRID[off];
+      const g0 = OFF2GRID[off];
+      const g = g0 !== undefined ? g0 : (OFF2GRID[off + 12] !== undefined ? OFF2GRID[off + 12] : OFF2GRID[off - 12]); // 11-29 月光低 mi(-8)無切片:人聲答案照 Ray「低八度高八度都可以」移八度播
       if (g === undefined) return;
-      const dur = durs ? Math.max(durs[i] * BEAT, 0.12) : (i === offs.length - 1 ? 1 : 0.55);
+      const dur = durs ? Math.min(Math.max(durs[i] * BEAT, 0.5), 2.4) : (i === offs.length - 1 ? 1 : 0.55); // 11-29 答案慢速:每音節至少 0.5s,長音上限 2.4s(不超過切片長度)
       const start = Math.max(onsets[g] - 0.1, 0);           // 含子音前導
       const nextOnset = (g + 1 < onsets.length) ? onsets[g + 1] - 0.15 : buf.duration;
-      const len = Math.min(dur + 0.02, nextOnset - start, buf.duration - start); // 短音照譜截斷(11-26 Ray:節奏依譜),0.05s 淡出避免爆音;不越過下一音起音
+      const len = durs
+        ? Math.min(Math.max(dur - 0.08, 0.15), nextOnset - start, buf.duration - start) // 11-29 音節間留 0.08s 縫,唱名清楚分開
+        : Math.min(dur + 0.02, nextOnset - start, buf.duration - start); // 短音照譜截斷(11-26 Ray:節奏依譜),0.05s 淡出避免爆音;不越過下一音起音
       const src = c.createBufferSource(); src.buffer = buf;
+      // 12-29 Ray:mi(格5、12)同樣切 +0.07s(女聲 C F Gb G Ab A Bb B / F G Ab A Bb B;男聲全調)。re 的 ACE 子音/起音滑音:起點改為起音 +0.13s(女聲、男聲)、淡入 20ms;並在原起音時間(t+0.1)開始播,音長與間距同原版,結束點不變。女聲 10 調(格4、11);男聲格4:C D Eb E F G Ab A B,格11:F G Gb A
+      const RE_TRIM = { female: { 4: ['C','Eb','E','F','Gb','G','Ab','A','Bb','B'], 11: ['C','Eb','E','F','Gb','G','Ab','A','Bb','B'], 5: ['C','F','Gb','G','Ab','A','Bb','B'], 12: ['F','G','Ab','A','Bb','B'] }, male: { 4: ['C','D','Eb','E','F','G','Ab','A','B'], 11: ['C','Db','D','Eb','E','F','G','Gb','Ab','A','Bb','B'], 5: ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'], 12: ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'] } };
+      const reTrim = !!(RE_TRIM[ans.used] && RE_TRIM[ans.used][g] && RE_TRIM[ans.used][g].indexOf(keyId) >= 0);
+      const cutV = (g === 4 || g === 11) ? 0.12 : 0.05, lag = reTrim ? 0.1 : 0, tsrc = t + lag, lenT = reTrim ? Math.min(Math.max(len - lag, 0.1), buf.duration - (onsets[g] + cutV)) : len, startT = reTrim ? onsets[g] + cutV : start, fadeIn = reTrim ? ((g === 4 || g === 11) ? 0.02 : 0.01) : 0.02;
       const gn = c.createGain();
-      gn.gain.setValueAtTime(0, t);
-      gn.gain.linearRampToValueAtTime(0.9, t + 0.02);
-      gn.gain.setValueAtTime(0.9, t + Math.max(len - 0.05, 0.02));
-      gn.gain.linearRampToValueAtTime(0, t + len);
+      gn.gain.setValueAtTime(0, tsrc);
+      gn.gain.linearRampToValueAtTime(0.9, tsrc + fadeIn);
+      gn.gain.setValueAtTime(0.9, tsrc + Math.max(lenT - 0.05, 0.02));
+      gn.gain.linearRampToValueAtTime(0, tsrc + lenT);
       src.connect(gn); gn.connect(c.destination);
-      src.start(t, start, len + 0.001);
+      src.start(tsrc, startT, lenT + 0.001);
       sungSources.push(src);
-      t += dur;
+      t += dur + ((durs && SONG_GAPS[itemIdx] && SONG_GAPS[itemIdx][i]) || 0) * BEAT;
     });
     const remain = (t - c.currentTime) + 0.4;
     setTimeout(() => { btn.disabled = false; btn.textContent = '要聽答案嗎'; }, remain * 1000);
@@ -569,9 +680,10 @@ async function playSungAnswer() {
 }
 $('singans').onclick = () => { void playSungAnswer(); };
 
-$('play').onclick = () => {
-  const secs = playItem(true);
+$('play').onclick = async () => {
   $('play').disabled = true;
+  await unlockAudio();
+  const secs = playItem(true);
   setTimeout(() => {
     $('play').disabled = false;
     if (idPicks.length < ITEMS[itemIdx].length) $('idarea').hidden = false; // 聽完才給作答區;作答後不重複彈出
@@ -581,25 +693,20 @@ $('next').onclick = () => {
   if (itemIdx < ITEMS.length - 1) {
     itemIdx++;
     if ($('autokey').checked) {
-      const others = [...Array(12).keys()].filter(i => i !== keyIdx);
-      keyIdx = others[Math.floor(Math.random() * others.length)];
+      const allow = allowedKeys();
+      const others = allow.filter(i => i !== keyIdx);
+      keyIdx = others.length ? others[Math.floor(Math.random() * others.length)] : allow[0];
       markKeys();
     }
     renderMel();
   }
 };
+function shuffled(arr) { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; }
 function resetItems(resetKey) {
   itemIdx = 0;
   results = [];
   points = 0;
-  if (level === 5) {
-    const pool = [...SONG_FRAGS];
-    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-    const round = pool.slice(0, 8);
-    ITEMS = round.map(f => f.m);
-    SONG_TITLES = round.map(f => f.t);
-    SONG_DURS = round.map(f => f.d);
-  }
+  resolvedOK.clear();
   if (resetKey) { keyIdx = 0; markKeys(); }
   $('sumcard').hidden = true;
   $('suggest').hidden = true;

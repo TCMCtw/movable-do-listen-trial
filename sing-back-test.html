@@ -141,7 +141,7 @@
 <script>
 // ===== 唱名唱回去:音高追蹤、切音、相對音高評分(純函式,可在 node 測試)=====
 const SB = (function () {
-  const FMIN = 65, FMAX = 1000;
+  const FMIN = 60, FMAX = 1000;
   function frameRms(x, s, n) { let a = 0; for (let i = s; i < s + n; i++) a += x[i] * x[i]; return Math.sqrt(a / n); }
   // McLeod NSDF
   function pitchFrame(x, s, n, sr) {
@@ -175,12 +175,14 @@ const SB = (function () {
     const n = 2048 * (sr > 30000 ? Math.round(sr / 44100) : 1), hop = Math.round(sr * 0.01);
     const fr = [];
     for (let s = 0; s + n <= x.length; s += hop) {
-      const rms = frameRms(x, s, n); const p = rms > 0.003 ? pitchFrame(x, s, n, sr) : null;
+      const rms = frameRms(x, s, n); const p = rms > 0.0002 ? pitchFrame(x, s, n, sr) : null;
       fr.push({ t: (s + n / 2) / sr, rms, m: p ? toMidi(p.f) : NaN, cl: p ? p.clarity : 0 });
     }
     const rs = fr.map(f => f.rms).sort((a, b) => a - b); const p90 = rs[Math.floor(rs.length * 0.9)] || 0;
-    const gate = Math.max(0.006, 0.12 * p90);
-    fr.forEach(f => { f.v = f.rms >= gate && f.cl >= 0.7 && isFinite(f.m); });
+    // 底噪:最安靜 20% 幀的中位數;門檻跟著底噪與唱的音量走,輕聲的低音也收得到
+    const nf = rs[Math.floor(rs.length * 0.1)] || 0;
+    const gate = Math.max(0.0003, 3 * nf);
+    fr.forEach(f => { f.v = f.rms >= gate && isFinite(f.m) && f.cl >= (f.rms < 0.003 ? 0.9 : f.rms < 0.01 ? 0.8 : 0.7); });
     return { fr, gate, hopS: hop / sr };
   }
   // 切音:回傳 [{t0,t1,m,dur}]
@@ -209,14 +211,33 @@ const SB = (function () {
       cur.ms.push(m); cur.rs.push(f.rms); cur.t1 = f.t; if (f.rms > cur.max) cur.max = f.rms; if (f.rms >= 0.78 * cur.max) dip = 0;
     }
     closeCur();
-    return segs.map(s => { const a = Math.floor(s.ms.length * 0.2), b = Math.max(a + 1, Math.ceil(s.ms.length * 0.85)); return { t0: s.t0, t1: s.t1, dur: s.t1 - s.t0 + 0.02, m: median(s.ms.slice(a, b)), n: s.ms.length }; });
+    return segs.map(s => { const a = Math.floor(s.ms.length * 0.2), b = Math.max(a + 1, Math.ceil(s.ms.length * 0.85)); return { t0: s.t0, t1: s.t1, dur: s.t1 - s.t0 + 0.02, m: median(s.ms.slice(a, b)), n: s.ms.length, rs: s.rs }; });
   }
-  function cleanSegs(segs, expectedN) {
+  function cleanSegs(segs, expectedN, exp) {
     let s = segs.filter(x => x.dur >= 0.09);
-    // 合併相鄰且音高很近、間距很小(<0.08s)的段(被誤切)
-    const out = [];
-    s.forEach(x => { const l = out[out.length - 1]; if (l && Math.abs(l.m - x.m) < 0.2 && x.t0 - l.t1 < 0.05) { l.m = (l.m * l.n + x.m * x.n) / (l.n + x.n); l.n += x.n; l.t1 = x.t1; l.dur = l.t1 - l.t0 + 0.02; } else out.push(Object.assign({}, x)); });
-    s = out;
+    // 只有在偵測到的音比題目多時,才把「音高很近、間隔很小」的相鄰段合併回去(多半是被誤切);
+    // 不多的話保留切點,這樣 sol sol / la la 這種同音重複不會被吃掉。
+    const mergeAt = k => { const l = s[k], x = s[k + 1]; const m = Object.assign({}, l); m.m = (l.m * l.n + x.m * x.n) / (l.n + x.n); m.n = l.n + x.n; m.t1 = x.t1; m.dur = m.t1 - m.t0 + 0.02; s.splice(k, 2, m); };
+    while (s.length > expectedN) {
+      let k = -1, bg = 1e9;
+      for (let i = 0; i + 1 < s.length; i++) { const d = Math.abs(s[i].m - s[i + 1].m), g = s[i + 1].t0 - s[i].t1; if (d < 0.25 && g < 0.06 && g < bg) { bg = g; k = i; } }
+      if (k < 0) break; mergeAt(k);
+    }
+    // 偵測到的比題目少,而且題目本來就有「連續同音」:把特別長的段從能量最低處(沒有明顯凹陷就從中間)切開。
+    // 只切題目裡有相鄰同音的數量那麼多次,而且只切明顯比一般音長的段,避免把長音當成兩個音。
+    if (exp && s.length < expectedN) {
+      let rep = 0; for (let i = 1; i < exp.length; i++) if (exp[i] === exp[i - 1]) rep++;
+      let guard = 0;
+      while (s.length < expectedN && rep > 0 && guard++ < 6) {
+        const med = median(s.map(x => x.dur)); let k = -1; s.forEach((x, i) => { if (x.dur >= 1.25 * med && x.dur >= 0.8 && (k < 0 || x.dur > s[k].dur)) k = i; });
+        if (k < 0) break;
+        const x = s[k], L = (x.rs || []).length; let cut = Math.round(L / 2);
+        if (L >= 12) { const sm = x.rs.map((v, i) => { let a = 0, c2 = 0; for (let j = Math.max(0, i - 2); j <= Math.min(L - 1, i + 2); j++) { a += x.rs[j]; c2++; } return a / c2; }); let lo = Math.floor(L * 0.3), hi = Math.ceil(L * 0.7), bi = cut, bv = Infinity; for (let i = lo; i < hi; i++) if (sm[i] < bv) { bv = sm[i]; bi = i; } cut = bi; }
+        const f = cut / Math.max(1, L), tm = x.t0 + (x.t1 - x.t0) * f;
+        const A = Object.assign({}, x, { t1: tm, n: cut, rs: (x.rs || []).slice(0, cut), split: true }), B = Object.assign({}, x, { t0: tm, n: x.n - cut, rs: (x.rs || []).slice(cut), split: true });
+        A.dur = A.t1 - A.t0 + 0.02; B.dur = B.t1 - B.t0 + 0.02; s.splice(k, 1, A, B); rep--;
+      }
+    }
     while (s.length > expectedN) { let k = 0; s.forEach((x, i) => { if (x.dur < s[k].dur) k = i; }); if (s[k].dur >= 0.3) break; s.splice(k, 1); }
     return s;
   }
@@ -290,7 +311,7 @@ const SB = (function () {
     res.allOk = use.ev.ok === N; return res;
   }
   function analyze(x, sr, exp) {
-    const tr = track(x, sr); const raw = segment(tr); const segs = cleanSegs(raw, exp.length);
+    const tr = track(x, sr); const raw = segment(tr); const segs = cleanSegs(raw, exp.length, exp);
     return { tr, raw, segs, g: grade(segs, exp) };
   }
   // 錄音中即時用:最近一幀是否有聲
@@ -409,7 +430,7 @@ $('go').onclick = async () => {
     if (!recOn) return;
     let a = 0; for (let i = 0; i < x.length; i++) a += x[i] * x[i]; const rms = Math.sqrt(a / x.length);
     $('meter').style.width = Math.min(100, rms * 600) + '%';
-    if (noiseN < 4) { noiseMin = Math.min(noiseMin, rms); noiseN++; thr = Math.min(0.04, Math.max(0.01, 3 * noiseMin)); return; }
+    if (noiseN < 4) { noiseMin = Math.min(noiseMin, rms); noiseN++; thr = Math.min(0.04, Math.max(0.0015, 3 * noiseMin)); return; }
     if (rms > peak) peak = rms; else peak *= 0.995;
     if (rms > thr) { lastVoice = now; if (!started) { started = true; setStatus('在聽你唱…唱完會自己停,也可以按「唱完了」。'); } }
     else if (started && now - lastVoice > 1800 && rms < Math.max(thr, 0.15 * peak)) stopRec(false);
@@ -456,7 +477,8 @@ function show(A, exp) {
   } else {
     if (okN === N) lines.push('<b>你唱的每個音都在對的位置。</b>');
     else lines.push('<b>這次對了 ' + okN + ' / ' + N + ' 個音。</b>' + (okN * 2 >= N ? '大部分已經抓到了,' : (okN > 0 ? '有抓到幾個了,' : '')) + '再唱一次會更好。');
-    if (okN === N) {} else if (A.segs.length < N) lines.push('我只聽到 ' + A.segs.length + ' 個音,應該唱 ' + N + ' 個。每個唱名之間稍微分開、每個音唱穩一點。');
+    if (okN === N) {} else if (A.segs.length <= N - 2) lines.push('我只聽到 ' + A.segs.length + ' 個音,應該唱 ' + N + ' 個。可能有些音太小聲沒收到(尤其是低音),靠近麥克風一點、整句用差不多的音量唱。')
+    else if (A.segs.length < N) lines.push('我只聽到 ' + A.segs.length + ' 個音,應該唱 ' + N + ' 個。每個唱名之間稍微分開、每個音唱穩一點。');
     else if (g.extra > 0) lines.push('我聽到 ' + A.segs.length + ' 個音,多了 ' + g.extra + ' 個。每個音唱穩、不要滑來滑去。');
     notes.filter(n => !n.ok && !n.missing && isFinite(n.err)).slice(0, 3).forEach(n => {
       lines.push('第 ' + (n.i + 1) + ' 個音 ' + sylOf(cur.o[n.i]) + ':比正確的位置' + (n.err > 0 ? '高' : '低') + '了 ' + f1(Math.abs(n.errAdj)) + ' 個半音。');
@@ -524,9 +546,9 @@ function buildDebug() {
   const vf = A.tr.fr.filter(a => a.v).length; t.push('音高幀 ' + A.tr.fr.length + ' 有聲 ' + vf + ' (' + Math.round(100 * vf / Math.max(1, A.tr.fr.length)) + '%) · 能量門檻 ' + f2(A.tr.gate * 1000) + '‰');
   t.push('題目 ' + L.cur.o.map(sylOf).join(' ') + ' · 期待(相對第一音半音) ' + exp.join(' '));
   t.push('偵測到 ' + A.segs.length + ' 個音(原始切出 ' + A.raw.length + ' 段);基準 do=' + f2(g.base) + ' MIDI' + (g.firstBase ? '(第一個音)' : '(以最吻合的音推算)') + ',漂移 ' + f2(g.slope) + '/音');
-  t.push('#  時間(s)   MIDI   對基準  對應題目  誤差');
+  t.push('#  時間(s)   MIDI   對基準  音量‰  對應題目  誤差');
   const asgOf = {}; g.notes.forEach(n => { if (n.seg >= 0) asgOf[n.seg] = n; });
-  A.segs.forEach((s, i) => { const n = asgOf[i]; t.push((i + 1) + '  ' + f2(s.t0) + '-' + f2(s.t1) + '  ' + f2(s.m) + '  ' + f2(s.m - g.base) + '  ' + (n ? (n.i + 1) + ' ' + sylOf(L.cur.o[n.i]) : '(略過)') + '  ' + (n ? f2(n.err) + (n.ok ? ' ✓' : ' ✗') : '')); });
+  A.segs.forEach((s, i) => { const n = asgOf[i]; t.push((i + 1) + '  ' + f2(s.t0) + '-' + f2(s.t1) + '  ' + f2(s.m) + '  ' + f2(s.m - g.base) + '  ' + f2(1000 * (s.rs && s.rs.length ? s.rs.reduce((a, b) => a + b, 0) / s.rs.length : NaN)) + '  ' + (n ? (n.i + 1) + ' ' + sylOf(L.cur.o[n.i]) : '(略過)') + '  ' + (n ? f2(n.err) + (n.ok ? ' ✓' : ' ✗') : '')); });
   const tr = A.tr.fr.filter((a, i) => i % 5 === 0).map(a => a.v ? a.m.toFixed(1) : '.').join(' ');
   t.push('音高軌跡(每 0.05 秒 MIDI,.=沒聲音): ' + tr);
   dbgData = t.join('\n'); $('dbgtxt').textContent = dbgData; $('dbg').hidden = false;

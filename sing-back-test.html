@@ -59,6 +59,8 @@
   .cele-piece{position:absolute;top:-14px;animation:cele-fall linear forwards}
   @keyframes cele-fall{to{transform:translateY(var(--fall,700px)) rotate(540deg);opacity:.9}}
   footer{margin-top:18px;font-size:11.5px;color:var(--muted);text-align:center;line-height:1.7}
+  a,a:visited{color:#7FE3D3;text-decoration:underline;text-underline-offset:2px}
+  a:hover,a:focus-visible{color:#C4F3EA}
   footer a{color:inherit}
   .big{font-size:34px;font-weight:800;text-align:center;margin:6px 0}
   @media (min-width:900px){.wrap{max-width:720px}}
@@ -127,6 +129,7 @@
       <div class="cap" id="refnote"></div>
     </div>
     <canvas id="chart" hidden></canvas>
+    <details id="dbg" hidden style="margin:8px 0"><summary style="cursor:pointer;color:var(--muted);font-size:13px">除錯資訊(有問題時截圖給我們)</summary><pre id="dbgtxt" style="white-space:pre-wrap;word-break:break-all;font-size:11px;color:#cfe0dd;background:#1a2a32;border-radius:8px;padding:8px;margin:6px 0"></pre><div class="controls"><button type="button" class="btn" id="cpdbg" style="font-size:13px;padding:5px 10px">複製這些資訊</button><a class="btn" id="dlwav" style="font-size:13px;padding:5px 10px;text-decoration:none">下載這次錄音(wav)</a></div></details>
     <div class="controls">
       <button type="button" class="btn pri" id="again" hidden>再唱一次</button>
       <button type="button" class="btn" id="demo" hidden>▶ 聽示範</button>
@@ -177,7 +180,7 @@ const SB = (function () {
     }
     const rs = fr.map(f => f.rms).sort((a, b) => a - b); const p90 = rs[Math.floor(rs.length * 0.9)] || 0;
     const gate = Math.max(0.006, 0.12 * p90);
-    fr.forEach(f => { f.v = f.rms >= gate && f.cl >= 0.8 && isFinite(f.m); });
+    fr.forEach(f => { f.v = f.rms >= gate && f.cl >= 0.7 && isFinite(f.m); });
     return { fr, gate, hopS: hop / sr };
   }
   // 切音:回傳 [{t0,t1,m,dur}]
@@ -194,22 +197,22 @@ const SB = (function () {
       let m = f.m; const od = m - ref; if (Math.abs(Math.abs(od) - 12) < 0.7 && cur.ms.length > 3) m = m - 12 * Math.round(od / 12);
       let split = false;
       if (Math.abs(m - ref) > 0.75) { jump++; if (jump >= 4) split = true; } else jump = 0;
-      // 能量凹陷後回升 -> 同音重複
-      if (f.rms < 0.4 * cur.max) dip++; else { if (dip >= 3 && f.rms > 0.7 * (cur.max)) split = true; if (dip < 3) dip = 0; }
-      if (wasGap && dip >= 3) split = true;
+      // 能量凹陷後回升 -> 同音重複(偏向多切;多切的短音在評分時會被略過,少切才會漏音)
+      if (f.rms < 0.62 * cur.max) dip++; else { if (dip >= 2 && f.rms > 0.78 * cur.max) split = true; if (dip < 2) dip = 0; }
+      if (wasGap && dip >= 2) split = true;
       if (split) {
         const keep = jump >= 4 ? cur.ms.length - 0 : cur.ms.length;
         // 把最近 jump 個過渡 frame 從舊音移除
         if (jump >= 4) { const k = 3; cur.ms.splice(-k); cur.rs.splice(-k); }
         closeCur(); cur = { t0: f.t, t1: f.t, ms: [m], rs: [f.rms], max: f.rms }; continue;
       }
-      cur.ms.push(m); cur.rs.push(f.rms); cur.t1 = f.t; if (f.rms > cur.max) cur.max = f.rms; if (f.rms >= 0.7 * cur.max) dip = 0;
+      cur.ms.push(m); cur.rs.push(f.rms); cur.t1 = f.t; if (f.rms > cur.max) cur.max = f.rms; if (f.rms >= 0.78 * cur.max) dip = 0;
     }
     closeCur();
     return segs.map(s => { const a = Math.floor(s.ms.length * 0.2), b = Math.max(a + 1, Math.ceil(s.ms.length * 0.85)); return { t0: s.t0, t1: s.t1, dur: s.t1 - s.t0 + 0.02, m: median(s.ms.slice(a, b)), n: s.ms.length }; });
   }
   function cleanSegs(segs, expectedN) {
-    let s = segs.filter(x => x.dur >= 0.11);
+    let s = segs.filter(x => x.dur >= 0.09);
     // 合併相鄰且音高很近、間距很小(<0.08s)的段(被誤切)
     const out = [];
     s.forEach(x => { const l = out[out.length - 1]; if (l && Math.abs(l.m - x.m) < 0.2 && x.t0 - l.t1 < 0.05) { l.m = (l.m * l.n + x.m * x.n) / (l.n + x.n); l.n += x.n; l.t1 = x.t1; l.dur = l.t1 - l.t0 + 0.02; } else out.push(Object.assign({}, x)); });
@@ -218,23 +221,73 @@ const SB = (function () {
     return s;
   }
   const fold12 = x => x - 12 * Math.round(x / 12);
-  // 評分:exp = 預期半音(相對第一音),回傳每音結果
-  function grade(segs, exp, tol) {
-    tol = tol || 0.5; const N = exp.length; const res = { n: segs.length, N, notes: [], allOk: false, slope: 0, count: segs.length };
-    if (!segs.length) return res;
-    const base = segs[0].m; const errs = [];
-    for (let i = 0; i < N; i++) { if (i < segs.length) errs.push(fold12(segs[i].m - base - exp[i])); else errs.push(NaN); }
-    // 允許緩慢漂移:最小平方斜率,限制整句漂移不超過 1 個半音
+  // 以某個「do」(impliedDo)為基準評每個音;exp = 預期半音(相對 do 或相對第一音皆可,只要與 base 一致)
+  function evalBase(ps, exp, base, tol) {
+    const N = exp.length, errs = [];
+    for (let i = 0; i < N; i++) errs.push(i < ps.length ? fold12(ps[i] - base - exp[i]) : NaN);
     let sxx = 0, sxy = 0; errs.forEach((e, i) => { if (isFinite(e) && i > 0) { sxx += i * i; sxy += i * e; } });
     let slope = sxx ? sxy / sxx : 0; const lim = 1.0 / Math.max(1, N - 1); slope = Math.max(-lim, Math.min(lim, slope));
-    res.slope = slope;
+    const notes = []; let ok = 0, tot = 0;
     for (let i = 0; i < N; i++) {
-      const e = errs[i]; const e2 = isFinite(e) ? e - slope * i : NaN;
-      const ok = isFinite(e2) && (Math.abs(e) <= tol || Math.abs(e2) <= tol);
-      res.notes.push({ i, ok, err: e, errAdj: e2, midi: i < segs.length ? segs[i].m : NaN, octave: i < segs.length ? Math.round((segs[i].m - base - exp[i]) / 12) : 0, missing: i >= segs.length });
+      const e = errs[i], e2 = isFinite(e) ? e - slope * i : NaN, good = isFinite(e2) && (Math.abs(e) <= tol || Math.abs(e2) <= tol);
+      if (good) ok++; if (isFinite(e)) tot += Math.min(Math.abs(e), Math.abs(e2));
+      notes.push({ i, ok: good, err: e, errAdj: e2, midi: i < ps.length ? ps[i] : NaN, octave: i < ps.length ? Math.round((ps[i] - base - exp[i]) / 12) : 0, missing: i >= ps.length });
     }
-    res.allOk = segs.length === N && res.notes.every(n => n.ok);
-    res.base = base; return res;
+    return { notes, ok, tot, slope };
+  }
+  // 動態規劃對齊:把偵測到的音(可能多切、少切、前面混入參考音)對到題目的每個音
+  function align(ps, exp, base, tol) {
+    const N = exp.length, M = ps.length, SKS = 0.6, SKN = 1.4;
+    const mc = (i, j) => { const e = Math.abs(fold12(ps[j] - base - exp[i])); return Math.min(e, 1.2) + (e <= tol ? 0 : 0.5); };
+    const dp = [], bk = [];
+    for (let i = 0; i <= N; i++) { dp.push(new Array(M + 1).fill(Infinity)); bk.push(new Array(M + 1).fill(0)); }
+    dp[0][0] = 0;
+    for (let j = 1; j <= M; j++) { dp[0][j] = dp[0][j - 1] + SKS; bk[0][j] = 2; }
+    for (let i = 1; i <= N; i++) {
+      dp[i][0] = dp[i - 1][0] + SKN; bk[i][0] = 1;
+      for (let j = 1; j <= M; j++) {
+        let b = dp[i - 1][j - 1] + mc(i - 1, j - 1), t = 0;
+        const c1 = dp[i - 1][j] + SKN; if (c1 < b) { b = c1; t = 1; }
+        const c2 = dp[i][j - 1] + SKS; if (c2 < b) { b = c2; t = 2; }
+        dp[i][j] = b; bk[i][j] = t;
+      }
+    }
+    const asg = new Array(N).fill(-1); let i = N, j = M;
+    while (i > 0 || j > 0) { const t = bk[i][j]; if (i > 0 && j > 0 && t === 0) { asg[i - 1] = j - 1; i--; j--; } else if (i > 0 && (t === 1 || j === 0)) i--; else j--; }
+    return { cost: dp[N][M], asg };
+  }
+  function evalAsg(ps, exp, base, asg, tol) {
+    const N = exp.length, errs = asg.map((j, i) => j >= 0 ? fold12(ps[j] - base - exp[i]) : NaN);
+    let sxx = 0, sxy = 0; errs.forEach((e, i) => { if (isFinite(e) && i > 0) { sxx += i * i; sxy += i * e; } });
+    let slope = sxx ? sxy / sxx : 0; const lim = 1.0 / Math.max(1, N - 1); slope = Math.max(-lim, Math.min(lim, slope));
+    const notes = []; let ok = 0;
+    for (let i = 0; i < N; i++) {
+      const e = errs[i], e2 = isFinite(e) ? e - slope * i : NaN, good = isFinite(e2) && (Math.abs(e) <= tol || Math.abs(e2) <= tol);
+      if (good) ok++;
+      notes.push({ i, ok: good, err: e, errAdj: e2, seg: asg[i], midi: asg[i] >= 0 ? ps[asg[i]] : NaN, octave: asg[i] >= 0 ? Math.round((ps[asg[i]] - base - exp[i]) / 12) : 0, missing: asg[i] < 0 });
+    }
+    return { notes, ok, slope };
+  }
+  function grade(segs, exp, tol) {
+    tol = tol || 0.5; const N = exp.length, ps = segs.map(s => s.m);
+    const res = { n: segs.length, N, notes: [], allOk: false, slope: 0, count: segs.length, extra: 0, base: NaN, firstBase: false };
+    if (!segs.length) return res;
+    // 候選 do:每個偵測音 × 每個題目音;以最小對齊成本選,平手時偏好「第一個音當基準」
+    let best = null;
+    const tried = {};
+    for (let j = 0; j < ps.length; j++) for (let i = 0; i < N; i++) {
+      const base = ps[j] - exp[i]; const key = Math.round(fold12(base) * 20); if (tried[key]) continue; tried[key] = 1;
+      const a = align(ps, exp, base, tol); const first = (j === 0 && i === 0);
+      const score = a.cost - (first ? 0.15 : 0);
+      if (!best || score < best.score) best = { score, base, a, first };
+    }
+    const ev = evalAsg(ps, exp, best.base, best.a.asg, tol);
+    // 有些情況第一個音當基準本身就全對,優先採用
+    const a0 = align(ps, exp, ps[0] - exp[0], tol), ev0 = evalAsg(ps, exp, ps[0] - exp[0], a0.asg, tol);
+    const use = (ev0.ok >= ev.ok) ? { ev: ev0, base: ps[0] - exp[0], asg: a0.asg } : { ev, base: best.base, asg: best.a.asg };
+    res.notes = use.ev.notes; res.slope = use.ev.slope; res.base = use.base; res.firstBase = (use.base === ps[0] - exp[0]);
+    const used = use.asg.filter(x => x >= 0).length; res.extra = Math.max(0, segs.length - used);
+    res.allOk = use.ev.ok === N; return res;
   }
   function analyze(x, sr, exp) {
     const tr = track(x, sr); const raw = segment(tr); const segs = cleanSegs(raw, exp.length);
@@ -348,20 +401,21 @@ $('go').onclick = async () => {
   try { stream = await getMic(); } catch (e) { micFail(e); return; }
   const c = audioCtx();
   const src = c.createMediaStreamSource(stream), node = c.createScriptProcessor(4096, 1, 1);
-  const chunks = []; let recOn = false, started = false, startedAt = 0, lastVoice = 0, noiseSum = 0, noiseN = 0, thr = 0.02, t0 = 0;
+  const chunks = []; let recOn = false, started = false, lastVoice = 0, peak = 0, thr = 0.02, t0 = 0, anaIdx = 0, noiseMin = 1, noiseN = 0, nChunk = 0;
   const gain = c.createGain(); gain.gain.value = 0;
   node.onaudioprocess = ev => {
     const x = ev.inputBuffer.getChannelData(0); const now = performance.now();
+    chunks.push(new Float32Array(x)); nChunk++;
     if (!recOn) return;
-    chunks.push(new Float32Array(x));
     let a = 0; for (let i = 0; i < x.length; i++) a += x[i] * x[i]; const rms = Math.sqrt(a / x.length);
     $('meter').style.width = Math.min(100, rms * 600) + '%';
-    if (now - t0 < 350) { noiseSum += rms; noiseN++; thr = Math.max(0.015, 3 * noiseSum / Math.max(1, noiseN)); return; }
-    if (rms > thr) { lastVoice = now; if (!started) { started = true; startedAt = now; setStatus('在聽你唱…唱完會自己停,也可以按「唱完了」。'); } }
-    else if (started && now - lastVoice > 1500) stopRec(false);
+    if (noiseN < 4) { noiseMin = Math.min(noiseMin, rms); noiseN++; thr = Math.min(0.04, Math.max(0.01, 3 * noiseMin)); return; }
+    if (rms > peak) peak = rms; else peak *= 0.995;
+    if (rms > thr) { lastVoice = now; if (!started) { started = true; setStatus('在聽你唱…唱完會自己停,也可以按「唱完了」。'); } }
+    else if (started && now - lastVoice > 1800 && rms < Math.max(thr, 0.15 * peak)) stopRec(false);
   };
   src.connect(node); node.connect(gain); gain.connect(c.destination);
-  rec = { stream, src, node, chunks, sr: c.sampleRate, timers: [] };
+  rec = { stream, src, node, chunks, sr: c.sampleRate, timers: [], getAna: () => anaIdx, info: { settings: (stream.getAudioTracks()[0] && stream.getAudioTracks()[0].getSettings) ? stream.getAudioTracks()[0].getSettings() : {}, ctxState: c.state, refMode: cfg.ref } };
   // 參考音
   let wait = 0.4;
   if (cfg.ref !== 'none') {
@@ -370,7 +424,7 @@ $('go').onclick = async () => {
     setStatus(cfg.ref === 'start' ? '聽這題的起音…' : '聽 do…');
   } else setStatus('準備…');
   rec.timers.push(setTimeout(() => {
-    if (!rec) return; recOn = true; t0 = performance.now(); setStatus('請唱!看著上面的唱名唱出來。'); $('stopbtn').hidden = false; $('go').hidden = true; $('meterwrap').hidden = false;
+    if (!rec) return; anaIdx = chunks.length; recOn = true; t0 = performance.now(); setStatus('請唱!看著上面的唱名唱出來。'); $('stopbtn').hidden = false; $('go').hidden = true; $('meterwrap').hidden = false;
   }, wait * 1000));
   rec.timers.push(setTimeout(() => { if (rec && !started) { stopRec(false); } }, wait * 1000 + 12000));
   rec.timers.push(setTimeout(() => { if (rec) stopRec(false); }, wait * 1000 + 25000));
@@ -381,10 +435,11 @@ $('stopbtn').onclick = () => stopRec(false);
 const f1 = x => (Math.round(x * 10) / 10).toFixed(1);
 function finish(r) {
   busy = false; $('stopbtn').hidden = true; $('meterwrap').hidden = true; $('meter').style.width = '0';
-  let n = 0; r.chunks.forEach(a => n += a.length); const x = new Float32Array(n); let p = 0; r.chunks.forEach(a => { x.set(a, p); p += a.length; });
+  const used = r.chunks.slice(r.getAna()); let n = 0; used.forEach(a => n += a.length); const x = new Float32Array(n); let p = 0; used.forEach(a => { x.set(a, p); p += a.length; });
+  let n2 = 0; r.chunks.forEach(a => n2 += a.length); const xAll = new Float32Array(n2); p = 0; r.chunks.forEach(a => { xAll.set(a, p); p += a.length; });
   const exp = cur.o.map(o => o - cur.o[0]);
-  const A = SB.analyze(x, r.sr, exp); window.__last = { A, cfgNow: Object.assign({}, cfg), doMidi, cur };
-  show(A, exp);
+  const A = SB.analyze(x, r.sr, exp); window.__last = { A, cfgNow: Object.assign({}, cfg), doMidi, cur, x, xAll, sr: r.sr, info: r.info, anaS: x.length / r.sr };
+  show(A, exp); buildDebug();
 }
 function show(A, exp) {
   const g = A.g, N = exp.length, notes = g.notes; $('result').hidden = false;
@@ -399,18 +454,19 @@ function show(A, exp) {
     lines.push('<span class="tok"><b>' + praise + '</b></span>');
     celebrate();
   } else {
-    if (okN === N && A.segs.length > N) lines.push('<b>你唱的每個音都在對的位置,只是多唱了 ' + (A.segs.length - N) + ' 個音。</b>再唱一次,每個唱名只唱一個音。');
+    if (okN === N) lines.push('<b>你唱的每個音都在對的位置。</b>');
     else lines.push('<b>這次對了 ' + okN + ' / ' + N + ' 個音。</b>' + (okN * 2 >= N ? '大部分已經抓到了,' : (okN > 0 ? '有抓到幾個了,' : '')) + '再唱一次會更好。');
-    if (okN === N && A.segs.length > N) {} else if (A.segs.length < N) lines.push('我只聽到 ' + A.segs.length + ' 個音,應該唱 ' + N + ' 個。每個唱名之間稍微分開、每個音唱穩一點。');
-    else if (A.segs.length > N) lines.push('我聽到 ' + A.segs.length + ' 個音,多了 ' + (A.segs.length - N) + ' 個。每個音唱穩、不要滑來滑去。');
+    if (okN === N) {} else if (A.segs.length < N) lines.push('我只聽到 ' + A.segs.length + ' 個音,應該唱 ' + N + ' 個。每個唱名之間稍微分開、每個音唱穩一點。');
+    else if (g.extra > 0) lines.push('我聽到 ' + A.segs.length + ' 個音,多了 ' + g.extra + ' 個。每個音唱穩、不要滑來滑去。');
     notes.filter(n => !n.ok && !n.missing && isFinite(n.err)).slice(0, 3).forEach(n => {
       lines.push('第 ' + (n.i + 1) + ' 個音 ' + sylOf(cur.o[n.i]) + ':比正確的位置' + (n.err > 0 ? '高' : '低') + '了 ' + f1(Math.abs(n.errAdj)) + ' 個半音。');
     });
   }
+  if (g.allOk && g.extra > 0) lines.push('<span class="cap">(另外多聽到 ' + g.extra + ' 個雜音或短音,我先忽略了。)</span>');
   if (notes.some(n => n.octave !== 0 && !n.missing && n.ok)) lines.push('<span class="cap">(有些音跳了八度,音名是對的,不算錯。)</span>');
   $('verdict').innerHTML = lines.join('<br>');
   // 參考音提醒(不影響對錯)
-  const r = window.__last.cfgNow.ref, p0 = A.segs[0].m;
+  const r = window.__last.cfgNow.ref, p0 = g.base + cur.o[0] - cur.o[0] + exp[0];
   let rn = '';
   if (r !== 'none') {
     const target = doMidi + (r === 'start' ? cur.o[0] : 0); const raw = p0 - target; const oct = Math.round(raw / 12); const rem = raw - 12 * oct;
@@ -427,12 +483,12 @@ function show(A, exp) {
 }
 function drawChart(A, exp) {
   const cv = $('chart'); cv.hidden = false; const W = cv.width = Math.min(600, cv.parentElement.clientWidth - 8), H = cv.height = 150; const ctx = cv.getContext('2d');
-  ctx.clearRect(0, 0, W, H); const N = exp.length, base = A.segs[0].m;
+  ctx.clearRect(0, 0, W, H); const N = exp.length, base = A.g.base;
   const lo = Math.min(...exp) - 2, hi = Math.max(...exp) + 2; const y = v => H - 12 - (v - lo) / (hi - lo) * (H - 24); const x = i => 24 + (i + 0.5) * (W - 36) / N;
   ctx.strokeStyle = '#38505c'; ctx.lineWidth = 1; [0, 2, 4, 5, 7, 9, 11, 12].forEach(s => { if (s >= lo && s <= hi) { ctx.beginPath(); ctx.moveTo(24, y(s)); ctx.lineTo(W - 4, y(s)); ctx.stroke(); } });
   ctx.fillStyle = '#8FA3A0'; ctx.font = '11px sans-serif'; ctx.fillText('正確', 2, 12);
   exp.forEach((e, i) => { ctx.fillStyle = '#2FBFAA'; ctx.fillRect(x(i) - 15, y(e) - 3, 30, 6); });
-  A.g.notes.forEach((nn, i) => { if (nn.missing) return; let rel = A.segs[i].m - base; const fo = nn.octave; rel = rel - 12 * fo; ctx.fillStyle = nn.ok ? '#33D17A' : '#E2685A'; ctx.beginPath(); ctx.arc(x(i), y(rel), 7, 0, 7); ctx.fill(); });
+  A.g.notes.forEach((nn, i) => { if (nn.missing) return; const rel = exp[i] + nn.err; ctx.fillStyle = nn.ok ? '#33D17A' : '#E2685A'; ctx.beginPath(); ctx.arc(x(i), y(rel), 7, 0, 7); ctx.fill(); });
 }
 $('again').onclick = () => { $('result').hidden = true; $('chart').hidden = true; $('again').hidden = true; $('nextq').hidden = true; $('demo').hidden = true; document.querySelectorAll('.syl').forEach(d => d.className = 'syl'); $('go').hidden = false; $('go').disabled = false; setStatus('再按一次開始,把上面的唱名唱出來。'); };
 $('nextq').onclick = () => newQ();
@@ -449,6 +505,34 @@ function celebrate() {
   setTimeout(() => box.remove(), 2800);
 }
 renderCfg(); if (cfg.voice && cfg.ref) newQ();
+
+// ---- 除錯資訊(可截圖/複製/下載錄音)----
+function wavBlob(x, sr) {
+  const ds = 2, n = Math.floor(x.length / ds), out = new DataView(new ArrayBuffer(44 + n * 2)), sr2 = Math.round(sr / ds);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) out.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); out.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 1, true); out.setUint32(24, sr2, true); out.setUint32(28, sr2 * 2, true); out.setUint16(32, 2, true); out.setUint16(34, 16, true); w(36, 'data'); out.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) { let a = 0; for (let k = 0; k < ds; k++) a += x[i * ds + k] || 0; a /= ds; out.setInt16(44 + i * 2, Math.max(-1, Math.min(1, a)) * 32767, true); }
+  return new Blob([out.buffer], { type: 'audio/wav' });
+}
+let dbgData = '';
+function buildDebug() {
+  const L = window.__last; if (!L) return; const A = L.A, g = A.g, exp = L.cur.o.map(o => o - L.cur.o[0]); const f2 = v => isFinite(v) ? (Math.round(v * 100) / 100).toFixed(2) : '-';
+  const t = [];
+  t.push('裝置: ' + navigator.userAgent.replace(/\s+/g, ' ').slice(0, 120));
+  t.push('取樣率 ' + L.sr + ' Hz · 分析長度 ' + f2(L.anaS) + ' 秒 · 全錄 ' + f2(L.xAll.length / L.sr) + ' 秒 · 參考音 ' + L.cfgNow.ref + ' · ' + L.cfgNow.voice);
+  const st = L.info.settings || {}; t.push('麥克風設定 EC=' + st.echoCancellation + ' NS=' + st.noiseSuppression + ' AGC=' + st.autoGainControl + ' rate=' + st.sampleRate);
+  const vf = A.tr.fr.filter(a => a.v).length; t.push('音高幀 ' + A.tr.fr.length + ' 有聲 ' + vf + ' (' + Math.round(100 * vf / Math.max(1, A.tr.fr.length)) + '%) · 能量門檻 ' + f2(A.tr.gate * 1000) + '‰');
+  t.push('題目 ' + L.cur.o.map(sylOf).join(' ') + ' · 期待(相對第一音半音) ' + exp.join(' '));
+  t.push('偵測到 ' + A.segs.length + ' 個音(原始切出 ' + A.raw.length + ' 段);基準 do=' + f2(g.base) + ' MIDI' + (g.firstBase ? '(第一個音)' : '(以最吻合的音推算)') + ',漂移 ' + f2(g.slope) + '/音');
+  t.push('#  時間(s)   MIDI   對基準  對應題目  誤差');
+  const asgOf = {}; g.notes.forEach(n => { if (n.seg >= 0) asgOf[n.seg] = n; });
+  A.segs.forEach((s, i) => { const n = asgOf[i]; t.push((i + 1) + '  ' + f2(s.t0) + '-' + f2(s.t1) + '  ' + f2(s.m) + '  ' + f2(s.m - g.base) + '  ' + (n ? (n.i + 1) + ' ' + sylOf(L.cur.o[n.i]) : '(略過)') + '  ' + (n ? f2(n.err) + (n.ok ? ' ✓' : ' ✗') : '')); });
+  const tr = A.tr.fr.filter((a, i) => i % 5 === 0).map(a => a.v ? a.m.toFixed(1) : '.').join(' ');
+  t.push('音高軌跡(每 0.05 秒 MIDI,.=沒聲音): ' + tr);
+  dbgData = t.join('\n'); $('dbgtxt').textContent = dbgData; $('dbg').hidden = false;
+  if (L.xAll && L.xAll.length) { const u = URL.createObjectURL(wavBlob(L.xAll, L.sr)); $('dlwav').href = u; $('dlwav').download = 'sing-back-' + Date.now() + '.wav'; }
+}
+$('cpdbg').onclick = () => { try { navigator.clipboard.writeText(dbgData); $('cpdbg').textContent = '已複製'; } catch (e) { $('cpdbg').textContent = '請直接截圖'; } };
 
 </script>
 </body>

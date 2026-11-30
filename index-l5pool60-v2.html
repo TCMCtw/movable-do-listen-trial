@@ -78,16 +78,17 @@
     <div class="brand">TCMC · 首調 SOLFÈGE</div>
     <h1>首調練習(一)do re mi 聽辨</h1>
     <div class="en">MOVABLE DO: DO RE MI LISTEN · TRIAL</div>
-    <span class="badge">草稿 · 五級 · 免麥克風(第五級名曲)</span>
+    <span class="badge">草稿 · 四級 · 免麥克風</span>
   </header>
 
   <div class="card">
     <h2>這一頁練什麼</h2>
     <div class="note">練「聽到旋律,指出首調唱名」。先給前導和弦 I - V7 - I,讓耳朵找到 do;再播一段短旋律(第一級只用 do re mi 三個音)。聽完後,從七個唱名裡依序點出你聽到的音;揭曉答案並播一次正確旋律讓你對照。</div>
     <div class="note">只聽不唱,不需要麥克風。每題都可不限次重聽,沒有時間壓力;答對有獎勵,答錯會播正確旋律讓你再聽一次,可以再試;也可以點「要聽答案嗎」,聽人聲把正確旋律唱一次。八格對應八題:綠色是答對、紅色要再練。五個級別可自由選起點;同一輪 8 題全對,會提示前往下一級。</div>
-    <div class="note">下方設定可選男聲或女聲示範(音域不同),以及起音(限 C、D♭、D、E♭、E 五個調;第五級有公認原調的名曲固定用原調)。勾選「每題換一個起音」,答完一題自動換調,避免記住固定音高。</div>
-    <div class="note">第一級旋律只用 do re mi,第二級加入 fa sol,第三級加入 la ti;第四級擴到兩個八度,唱名旁的上、下加點標示高低八度作參考;第五級聽世界名曲片段,會顯示曲名。作答時從唱名鈕依序點出,考的是首調唱名,同唱名不同八度都算對,練的是真的聽出來,不是猜範圍。</div>
+    <div class="note">下方設定可選男聲或女聲示範(音域不同),以及起音(限 C、D♭、D、E♭、E 五個調)。勾選「每題換一個起音」,答完一題自動換調,避免記住固定音高。</div>
+    <div class="note">第一級旋律只用 do re mi,第二級加入 fa sol,第三級加入 la ti;第四級擴到兩個八度,唱名旁的上、下加點標示高低八度作參考。作答時從唱名鈕依序點出,考的是首調唱名,同唱名不同八度都算對,練的是真的聽出來,不是猜範圍。</div>
     <div class="note">使用手冊:<a href="manual-zh.pdf">中文</a> · <a href="manual-en.pdf">User guide (EN)</a></div>
+    <div class="note">想聽世界名曲:請到獨立頁 <a href="https://tcmctw.github.io/famous-melodies-listen/index.html">世界名曲聽首調</a>(48 首名曲,另有指定曲目)。</div>
   </div>
 
   <div class="card">
@@ -106,7 +107,6 @@
       <button type="button" class="btn ch" id="lv2">二、加 fa sol</button>
       <button type="button" class="btn ch" id="lv3">三、加 la ti</button>
       <button type="button" class="btn ch" id="lv4">四、兩個八度</button>
-      <button type="button" class="btn ch" id="lv5">五、世界名曲</button>
     </div>
     <div class="cap grp">成績</div>
     <div id="score">已唱 0 / 8 題,唱準 0 題。</div>
@@ -149,6 +149,7 @@
   <footer>
     <span>首調練習(一)do re mi 聽辨 · 試用版 Movable-Do Listen Trial</span><br>
     <span><a href="manual-zh.pdf">使用手冊(中文)</a> · <a href="manual-en.pdf">User guide (EN)</a></span><br>
+    <span><a href="https://tcmctw.github.io/famous-melodies-listen/index.html">世界名曲聽首調</a> · Famous Melodies Listen</span><br>
     <span>台灣合唱音樂中心 TCMC 製作 · © 2026 朱元雷 Ray Chu · <a href="https://creativecommons.org/licenses/by-nc/4.0/deed.zh-hant">CC BY-NC 4.0</a></span>
   </footer>
 </div>
@@ -192,63 +193,8 @@ const LEVELS = {
   4: [  // 兩個八度(草稿提案,待 Ray 審):主和弦分解轉位對比 → 八度音階 → 跨八度跳進
     [-5, 0, 4, 7], [0, 4, 7, 12], [-5, 0, 4, 7, 12], [0, 2, 4, 5, 7, 9, 11, 12],
     [12, 11, 9, 7, 5, 4, 2, 0], [-5, -3, -1, 0, 2, 4], [7, 9, 11, 12, 14, 16, 17, 19], [19, 16, 12, 7, 4, 0, -5]
-  ],
-  5: []  // 第五級:世界名曲片段,每輪從 SONG_FRAGS 抽 8 段
+  ]
 };
-// 名曲片段(m=相對 do 半音位移;d=拍長,四分=1)
-// 2026-11-28 v2,48 段(11-29 Ray 裁示刪 12 首未回檔建議版),全部以 Ray 回檔 world_melodies-1.mscz(他的編號1-42)與修改版 zip 為基準真相:
-// 單檔唱名版 11 + 單檔無唱名對回編號 6(取代建議保留版)+ zip 修改版 18 + zip 未改 3 + 建議保留 13 + Ray 新曲 8 + arirang(他的33號)。
-// 每首一條,id 供 per-user 不重複(localStorage mdl-l5-heard)。new-moonlight 最低音 11-28 Ray 定:移高八度;他的34號 11-28 確認=Swanee River。
-const SONG_FRAGS = [
-  { id: 'amazing-grace', t: 'Amazing Grace 奇異恩典', m: [7, 12, 16, 12, 16, 14, 12, 9, 7], d: [1, 2, 0.5, 0.5, 2, 1, 2, 1, 3], b: 72 }, // A:Ray單檔版(取代建議保留版) // 他的21號
-  { id: 'brahms-lullaby', t: 'Brahms Lullaby 布拉姆斯搖籃曲', m: [4, 4, 7, 4, 4, 7], d: [0.5, 0.5, 2, 0.5, 0.5, 2], b: 66 }, // A:Ray單檔唱名版
-  { id: 'frere-jacques', t: 'Frère Jacques 兩隻老虎', m: [0, 2, 4, 0, 0, 2, 4, 0], d: [1, 1, 1, 1, 1, 1, 1, 1], b: 108 }, // A:Ray單檔唱名版
-  { id: 'greensleeves', t: 'Greensleeves 綠袖子', m: [9, 12, 14, 16, 17, 16, 14, 11, 7], d: [0.5, 1, 0.5, 1, 0.25, 0.25, 1, 0.5, 1], b: 60 }, // A:Ray單檔唱名版
-  { id: 'happy-birthday', t: 'Happy Birthday 生日快樂歌', m: [7, 7, 9, 7, 12, 11], d: [0.75, 0.25, 1, 1, 1, 3], b: 100 }, // A:Ray單檔唱名版
-  { id: 'jingle-bells', t: 'Jingle Bells 鈴兒響叮噹', m: [4, 4, 4, 4, 4, 4, 4, 7, 0, 2, 4], d: [1, 1, 2, 1, 1, 2, 1, 1, 1.5, 0.5, 1], b: 120 }, // A:Ray單檔唱名版
-  { id: 'korobeiniki', t: 'Korobeiniki 貨郎(俄羅斯,Tetris 主題)', m: [16, 11, 12, 14, 12, 11, 9, 9, 12, 16], d: [1, 0.5, 0.5, 1, 0.5, 0.5, 1, 0.5, 0.5, 1], b: 132 }, // A:Ray單檔版(取代建議保留版) // 他的36號
-  { id: 'lightly-row', t: 'Lightly Row 小蜜蜂', m: [7, 4, 4, 5, 2, 2, 0, 2, 4, 5, 7, 7, 7], d: [1, 1, 2, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2], b: 108 }, // A:Ray單檔版(取代建議保留版) // 他的37號
-  { id: 'london-bridge', t: 'London Bridge 倫敦鐵橋垮下來', m: [7, 9, 7, 5, 4, 5, 7, 2, 4, 5], d: [1.5, 0.5, 1, 1, 1, 1, 2, 1, 1, 2], b: 108 }, // A:Ray單檔唱名版
-  { id: 'mary-had-a-little-lamb', t: 'Mary Had a Little Lamb 瑪莉有隻小綿羊', m: [4, 2, 0, 2, 4, 4, 4, 2, 2, 2, 4, 7, 7], d: [1.5, 0.5, 1, 1, 1, 1, 2, 1, 1, 2, 1, 1, 2], b: 140 }, // A:Ray單檔版(取代建議保留版) // 他的20號
-  { id: 'minuet-in-g', t: 'Minuet in G G 大調小步舞曲(巴哈)', m: [19, 12, 14, 16, 17, 19, 12, 12], d: [1, 0.5, 0.5, 0.5, 0.5, 1, 1, 1], b: 116 }, // A:Ray單檔唱名版
-  { id: 'mountain-king', t: 'In the Hall of the Mountain King 山魔王的宮殿(葛利格)', m: [-3, -1, 0, 2, 4, 0, 4, 2, -1, 2], d: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 1, 0.5, 0.5, 1], b: 100 }, // A:Ray單檔版(取代建議保留版) // 他的14號
-  { id: 'ode-to-joy', t: 'Ode to Joy 快樂頌(貝多芬)', m: [4, 4, 5, 7, 7, 5, 4, 2, 0, 0, 2, 4, 4, 2, 2], d: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.5, 0.5, 1], b: 108 }, // A:Ray單檔唱名版;11-29 二修:Ray 1號譜加第四小節 mi(附點四分) re(八分) re(四分)(末拍四分休止在片段尾,不影響聽感)
-  { id: 'sakura', t: 'Sakura 櫻花(日本民謠)', m: [9, 9, 11, 9, 9, 11, 9, 11, 12, 11, 9, 11, 9, 5], d: [1, 1, 2, 1, 1, 2, 1, 1, 1, 1, 1, 0.5, 0.5, 1], b: 72 }, // A:Ray單檔唱名版
-  { id: 'silent-night', t: 'Silent Night 平安夜', m: [7, 9, 7, 4, 7, 9, 7, 4], d: [1.5, 0.5, 1, 3, 1.5, 0.5, 1, 3], b: 120 }, // A:Ray單檔唱名版
-  { id: 'this-old-man', t: 'This Old Man 這位老先生', m: [7, 4, 7, 7, 4, 7, 9, 7, 5, 4, 2, 4, 5], d: [1, 1, 2, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2], b: 108 }, // A:Ray單檔版(取代建議保留版) // 他的39號
-  { id: 'twinkle-twinkle', t: 'Twinkle Twinkle Little Star 小星星', m: [0, 0, 7, 7, 9, 9, 7], d: [1, 1, 1, 1, 1, 1, 2], b: 100 }, // A:Ray單檔唱名版
-  { id: 'auld-lang-syne', t: 'Auld Lang Syne 友誼地久天長', m: [-5, 0, 0, 0, 4, 2, 0, 2], d: [1, 1.5, 0.5, 1, 1, 1.5, 0.5, 1], b: 90 }, // B:Ray zip修改版
-  { id: 'aura-lee', t: 'Aura Lee 奧拉·李', m: [-5, 0, -1, 0, 2, -3, 2], d: [1, 1, 0.5, 1.5, 1.5, 0.5, 2], b: 90 }, // B:Ray zip修改版
-  { id: 'blue-danube', t: 'The Blue Danube 藍色多瑙河', m: [0, 0, 4, 7, 7, 7, 7, 4, 4], d: [1, 1, 1, 1, 2, 1, 2, 1, 2], b: 120 }, // B:Ray zip修改版
-  { id: 'bridal-chorus', t: 'Bridal Chorus (Wagner) 結婚進行曲(華格納)', m: [7, 12, 12, 12, 7, 14, 11, 12], d: [1, 0.75, 0.25, 2, 1, 0.75, 0.25, 2], b: 90 }, // B:Ray zip修改版
-  { id: 'danny-boy', t: 'Danny Boy (Londonderry Air) 丹尼男孩', m: [-1, 0, 2, 4, 2, 4, 9, 7, 4, 2, 0, -3], d: [1, 1, 1, 3, 1, 1, 1, 1, 1, 1, 1, 1], b: 90 }, // B:Ray zip修改版
-  { id: 'eine-kleine', t: 'Eine kleine Nachtmusik 弦樂小夜曲(莫札特)', m: [12, 7, 12, 7, 12, 7, 12, 16, 19], d: [0.75, 0.25, 0.75, 0.25, 0.25, 0.25, 0.25, 0.25, 1], b: 50 }, // B:Ray zip修改版
-  { id: 'good-king-wenceslas', t: 'Good King Wenceslas 溫塞斯拉斯國王', m: [12, 12, 12, 14, 12, 12, 7], d: [1, 1, 1, 1, 1, 1, 2], b: 90 }, // B:Ray zip修改版
-  { id: 'hark-the-herald', t: 'Hark! The Herald Angels Sing 聽啊天使唱高聲', m: [-5, 0, 0, -1, 0, 4, 4, 2], d: [1, 1, 1.5, 0.5, 1, 1, 1, 1], b: 90 }, // B:Ray zip修改版;11-29 音高核對 Mendelssohn 原譜 + Ray 譜(一個降記號 F 大調,q=90,低 sol 在第一拍):調 G 改 F
-  { id: 'joy-to-the-world', t: 'Joy to the World 普世歡騰', m: [12, 11, 9, 7, 5, 4, 2, 0], d: [1, 0.75, 0.5, 1.5, 0.25, 1, 1, 1.5], b: 90 }, // B:Ray zip修改版
-  { id: 'loch-lomond', t: 'Loch Lomond 洛蒙德湖', m: [-5, 0, 0, 2, 4, 2, 0, 2, 2, 0, -3], d: [1, 1, 0.75, 0.25, 1, 0.75, 0.25, 1, 0.75, 0.25, 1], b: 90 }, // B:Ray zip修改版
-  { id: 'mo-li-hua', t: 'Mo Li Hua (Jasmine Flower) 茉莉花', m: [4, 4, 7, 9, 12, 12, 9, 7, 7, 9, 7], d: [1, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 1, 0.5, 0.5, 2], b: 90 }, // B:Ray zip修改版
-  { id: 'o-christmas-tree', t: 'O Christmas Tree 聖誕樹', m: [7, 12, 12, 12, 14, 16, 16, 16], d: [1, 1, 1, 3, 1, 1, 1, 1], b: 140 }, // B:Ray zip修改版
-  { id: 'o-come-all-ye-faithful', t: 'O Come All Ye Faithful 齊來虔誠崇拜', m: [12, 12, 7, 12, 14, 7], d: [1, 2, 1, 1, 2, 2], b: 90 }, // B:Ray zip修改版
-  { id: 'o-sole-mio', t: 'O Sole Mio 我的太陽', m: [12, 12, 11, 7, 7], d: [1, 1.5, 0.5, 2, 2], b: 90 }, // B:Ray zip修改版
-  { id: 'oh-susanna', t: 'Oh! Susanna 噢蘇珊娜', m: [0, 2, 4, 7, 7, 9, 7, 4, 0], d: [0.5, 0.5, 1, 1, 1.5, 0.5, 1, 1, 1.5], b: 90 }, // B:Ray zip修改版
-  { id: 'row-row-row-your-boat', t: 'Row Row Row Your Boat 划船', m: [0, 0, 0, 2, 4, 4, 2, 4, 5, 7], d: [1, 1, 0.75, 0.25, 1, 0.75, 0.25, 0.75, 0.25, 2], b: 90 }, // B:Ray zip修改版
-  { id: 'wangchunfeng', t: 'Bang Chun Hong 望春風', m: [-5, -5, -3, 0, 2, 0, 2, 4], d: [1.5, 0.5, 1, 1, 1, 0.5, 0.5, 2], b: 90 }, // B:Ray zip回傳未改
-  { id: 'we-wish-you', t: 'We Wish You a Merry Christmas 祝你聖誕快樂', m: [7, 12, 12, 14, 12, 11, 9, 9], d: [1, 1, 0.75, 0.25, 0.75, 0.25, 1, 1], b: 90 }, // B:Ray zip修改版
-  { id: 'when-the-saints', t: 'When the Saints Go Marching In 聖者行進', m: [0, 4, 5, 7, 0, 4, 5, 7], d: [1, 1, 1, 4, 1, 1, 1, 3], g: { 3: 1 }, b: 90 }, // B:Ray zip修改版
-  { id: 'yankee-doodle', t: 'Yankee Doodle 洋基歌', m: [7, 12, 12, 14, 16, 12, 16, 14], d: [0.5, 1, 1, 1, 1, 1, 1, 2], b: 90 }, // B:Ray zip回傳未改
-  { id: 'zarathustra', t: 'Also sprach Zarathustra 查拉圖斯特拉如是說(2001 太空漫遊)', m: [0, 7, 12], d: [1.5, 1.5, 4], b: 90 }, // B:Ray zip回傳未改
-  { id: 'arirang', t: 'Arirang 阿里郎(韓國民謠)', m: [-5, -3, -5, -3, 0, 2, 0, 2, 4, 2], d: [1.5, 0.5, 0.5, 0.5, 1.5, 0.5, 0.5, 0.5, 1, 1], b: 100 }, // D:Ray單檔33號 // 他的33號,以此版本為準
-  { id: 'new-bach-prelude', t: 'Bach Prelude in C WTC I C大調前奏曲 BWV 846(巴赫)', m: [0, 4, 7, 12, 16, 7, 12, 16], d: [0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25], b: 30 }, // D:Ray新曲(待補唱名) // 他的42號
-  { id: 'new-beethoven-5th', t: 'Beethoven Symphony No. 5 命運交響曲(貝多芬)', m: [4, 4, 4, 0, 2, 2, 2, -1], d: [0.5, 0.5, 0.5, 2, 0.5, 0.5, 0.5, 2], g: { 3: 0.5 }, b: 108 }, // D:Ray新曲(待補唱名) // 他的3號
-  { id: 'new-canon-in-d', t: 'Canon in D 卡農(帕海貝爾)', m: [16, 14, 12, 11, 9, 7, 9, 11], d: [2, 2, 2, 2, 2, 2, 2, 2], b: 60 }, // D:Ray新曲 // 他的7號;原誤判為 My Heart Will Go On,實為卡農
-  { id: 'new-gran-vals', t: 'Gran Vals(經典手機鈴聲,塔雷加)', m: [19, 17, 9, 11, 16, 14, 5, 7, 14, 12, 4, 7], d: [0.5, 0.5, 1, 1, 0.5, 0.5, 1, 1, 0.5, 0.5, 1, 1], b: 108 }, // D:Ray新曲 // 他的35號
-  { id: 'new-moonlight', t: 'Moonlight Sonata 1st mov. 月光奏鳴曲第一樂章(貝多芬)', m: [-8, -3, 0, -8, -3, 0, -8, -3, 0], d: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5], b: 90 }, // 11-29 照 Ray 8號譜(兩個降記號,G 小調,do=Bb):D4 G4 Bb4 x3 = 低mi 低la do x3;低 mi(-8)無切片,人聲答案照 Ray「八度皆可」移高八度
-  { id: 'new-mozart-40', t: 'Mozart Symphony No. 40 第40號交響曲(莫札特)', m: [5, 4, 4, 5, 4, 4, 5, 4, 4, 12], d: [0.5, 0.5, 1, 0.5, 0.5, 1, 0.5, 0.5, 1, 1], b: 120 }, // 11-29 二修:Ray 定 fa mi mi(一個降記號,do=F):Bb4 A4 A4 x3 + 藍音 F5 = fa mi mi x3 + 高 do
-  { id: 'new-old-macdonald', t: 'Old MacDonald Had a Farm 王老先生有塊地', m: [12, 12, 12, 7, 9, 9, 7, 16, 16, 14, 14, 12], d: [1.5, 0.5, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1], b: 108 }, // D:Ray新曲 // 他的30號
-  { id: 'swanee-river', t: 'Swanee River 故鄉的親人(福斯特)', m: [4, 2, 0, 4, 2, 0, 12, 9, 12], d: [2, 0.5, 0.5, 0.5, 0.5, 1, 1, 0.5, 1], b: 108 }, // D:Ray新曲 // 他的34號;11-28 Ray 確認=Swanee River,C 大調首調
-  { id: 'deck-the-halls', t: 'Deck the Halls 裝飾聖誕廳', m: [7, 5, 4, 2, 0, 2, 4, 0], d: [1.5, 0.5, 1, 1, 1, 1, 1, 1], b: 100 }, // E:建議保留版(未回檔) // everyinstrument(F 調轉 do)
-]
 let SONG_TITLES = [];   // 本輪 8 段的曲名(與 ITEMS 平行)
 let SONG_DURS = [];     // 本輪 8 段的節奏(拍長,與 ITEMS 平行)
 let SONG_BPMS = [];     // 本輪 8 段各自的 BPM(11-28 照 Ray 原檔速度記號;無記號 90)
@@ -362,7 +308,6 @@ function setLevel(v) {
   $('lv2').classList.toggle('sel', v === 2);
   $('lv3').classList.toggle('sel', v === 3);
   $('lv4').classList.toggle('sel', v === 4);
-  $('lv5').classList.toggle('sel', v === 5);
   resetItems(false);
 }
 function unlockL2() {
@@ -380,20 +325,13 @@ function unlockL4() {
   $('lv4').disabled = false;
   $('lv4').textContent = '四、兩個八度';
 }
-function unlockL5() {
-  try { localStorage.setItem('mdl-l5', '1'); } catch (e) {}
-  $('lv5').disabled = false;
-  $('lv5').textContent = '五、世界名曲';
-}
 $('lv1').onclick = () => setLevel(1);
 $('lv2').onclick = () => setLevel(2);
 $('lv3').onclick = () => setLevel(3);
 $('lv4').onclick = () => setLevel(4);
-$('lv5').onclick = () => setLevel(5);
 if (localStorage.getItem('mdl-l2')) unlockL2();
 if (localStorage.getItem('mdl-l3')) unlockL3();
 if (localStorage.getItem('mdl-l4')) unlockL4();
-if (localStorage.getItem('mdl-l5')) unlockL5();
 
 // 第四級作答鈕:15 個音,像鋼琴由低到高、由左到右連續一排(空間不夠自然換行,順序不中斷);八度用上、下加點標示
 const SYL2NUM = { do: 1, re: 2, mi: 3, fa: 4, sol: 5, la: 6, ti: 7 };
@@ -586,10 +524,6 @@ function closeItem(ok, hintIfBad, extraHtml) {
   if (results.length > itemIdx) return; // 11-28 同題重複結算不計分(換聲部/換調重聽同題不算下一題)
   results.push(ok);
   renderDots();
-  if (level === 5 && results.filter(r => !r).length === 2 && $('suggest').hidden) {
-    $('suggest').innerHTML = '這些曲子可能有點難,要不要先到第四級練練?想繼續挑戰也可以。<br><button type="button" class="btn" style="margin-top:8px" onclick="setLevel(4);document.getElementById(\'qcard\').scrollIntoView({behavior:\'smooth\'})">去第四級</button>';
-    $('suggest').hidden = false;
-  }
   if (ok) { points++; miniCelebrate(); ding(true); }
   updateScore();
   const done = results.length, okN = results.filter(Boolean).length;
@@ -602,10 +536,7 @@ function closeItem(ok, hintIfBad, extraHtml) {
   if (done === ITEMS.length) {
     const okAll = results.filter(Boolean).length;
     if (okAll === ITEMS.length && level === 4) {
-      unlockL5();
-      $('sumtext').innerHTML = '8 題全對!第五級「世界名曲」開放了。<br><button type="button" class="btn pri" style="margin-top:10px" onclick="setLevel(5);document.getElementById(\'qcard\').scrollIntoView({behavior:\'smooth\'})">進入第五級</button>';
-    } else if (okAll === ITEMS.length && level === 5) {
-      $('sumtext').innerHTML = '這一輪 8 題全對,可以開始唱了!<br><button type="button" class="btn pri" style="margin-top:10px" onclick="location.href=\'https://tcmctw.github.io/movable-do-trial/\'">去開口唱</button>';
+      $('sumtext').innerHTML = '8 題全對!四個級別都完成了。接下來可以到「世界名曲聽首調」,用 48 首世界名曲再練。<br><button type="button" class="btn pri" style="margin-top:10px" onclick="location.href=\'https://tcmctw.github.io/famous-melodies-listen/index.html\'">去世界名曲聽首調</button>';
     } else if (okAll === ITEMS.length && level === 3) {
       unlockL4();
       $('sumtext').innerHTML = '8 題全對!第四級「兩個八度」開放了。<br><button type="button" class="btn pri" style="margin-top:10px" onclick="setLevel(4);document.getElementById(\'qcard\').scrollIntoView({behavior:\'smooth\'})">進入第四級</button>';
@@ -724,40 +655,12 @@ $('next').onclick = () => {
     renderMel();
   }
 };
-// 第五級 per-user 不重複(Ray 2026-11-28 核定:localStorage 記已聽,聽完一輪重置;換裝置/清資料會重來)
-function l5Heard() {
-  try { const h = JSON.parse(localStorage.getItem('mdl-l5-heard') || '[]'); return Array.isArray(h) ? h : []; } catch (e) { return []; }
-}
-function l5SaveHeard(h) { try { localStorage.setItem('mdl-l5-heard', JSON.stringify(h)); } catch (e) {} }
 function shuffled(arr) { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; }
-function pickL5Round() {
-  const heard = l5Heard();
-  const fresh = SONG_FRAGS.filter(f => !heard.includes(f.id));
-  if (fresh.length >= 8) {
-    const round = shuffled([...fresh]).slice(0, 8);
-    l5SaveHeard(heard.concat(round.map(f => f.id)));
-    return round;
-  }
-  // 剩下不到 8 首:先把剩的出完,重置後從已聽過的補滿本輪(同輪不重複),heard 從新一輪重算
-  const rest = shuffled(SONG_FRAGS.filter(f => heard.includes(f.id)));
-  const round = shuffled(fresh.concat(rest.slice(0, 8 - fresh.length)));
-  l5SaveHeard(round.map(f => f.id));
-  return round;
-}
 function resetItems(resetKey) {
   itemIdx = 0;
   results = [];
   points = 0;
   resolvedOK.clear();
-  if (level === 5) {
-    const round = pickL5Round();
-    ITEMS = round.map(f => f.m);
-    SONG_TITLES = round.map(f => f.t);
-    SONG_IDS = round.map(f => f.id);
-    SONG_DURS = round.map(f => f.d);
-    SONG_BPMS = round.map(f => f.b || 90);
-    SONG_GAPS = round.map(f => f.g || {});
-  }
   if (resetKey) { keyIdx = 0; markKeys(); }
   $('sumcard').hidden = true;
   $('suggest').hidden = true;

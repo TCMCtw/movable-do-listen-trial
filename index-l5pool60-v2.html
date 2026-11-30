@@ -24,6 +24,7 @@
   .btn{font-family:inherit;font-size:15px;border-radius:10px;border:1.5px solid var(--line);background:#2b3f4a;color:var(--paper);padding:9px 16px;cursor:pointer;-webkit-tap-highlight-color:transparent}
   .btn:disabled{opacity:.45;cursor:default}
   .btn.pri{background:var(--teal);border-color:var(--teal)}
+  #confirm{font-size:20px;font-weight:700;min-height:54px;width:100%;margin:6px 0 2px}
   .btn.tealt{background:var(--teal-bright);border-color:var(--teal-bright);color:#0d1f1d;font-weight:700}
   .btn.ch.sel{border-color:var(--teal-bright);background:#1e4f4a}
   .btn.bok{background:var(--green);border-color:var(--green);color:#0d1f1d}
@@ -124,6 +125,7 @@
     <div id="idarea" hidden>
       <div class="cap grp">聽到的是哪幾個音?依序點唱名</div>
       <div class="slots" id="slots"></div>
+      <div class="controls"><button type="button" class="btn pri" id="confirm" hidden>確認</button></div>
       <div class="choices">
         <button type="button" class="btn ch" data-s="do">do<span class="num">1</span></button>
         <button type="button" class="btn ch" data-s="re">re<span class="num">2</span></button>
@@ -263,6 +265,7 @@ let itemKey = [];      // note names for current item
 let results = [];      // per item: true/false
 let points = 0;
 let idPicks = [];
+let graded = false; // 按「確認」才判定;判定後鎖定
 let pickCursor = -1;      // 11-29 Ray:作答中點已填的格子可單格修改;-1=接續填下一格
 const resolvedOK = new Set(); // 11-29 Ray:答錯可重答到對;第一次答錯、重答答對的題(成績仍記第一次)
 
@@ -378,14 +381,15 @@ function renderMel() {
   $('play').disabled = false;
   $('idarea').hidden = true;
   idPicks = [];
+  graded = false; $('confirm').hidden = true;
   pickCursor = -1;
   $('retry').hidden = true;
   renderSlots(m.length);
   renderDots();
   $('qtitle').textContent = level === 5 ? `第 ${itemIdx + 1} 題:${SONG_TITLES[itemIdx]}` : `第 ${itemIdx + 1} 題`;
   $('qhint').textContent = level >= 4
-    ? '按播放,聽前導和弦 I - V7 - I 和旋律;聽完依序點出你聽到的唱名,高低八度會用上、下加點標示作參考,同唱名不同八度都算對。可以不限次重聽;點已填的格子可以修改那一格。'
-    : '按播放,聽前導和弦 I - V7 - I 和旋律;聽完從七個唱名依序點出你聽到的音。可以不限次重聽;點已填的格子可以修改那一格。';
+    ? '按播放,聽前導和弦 I - V7 - I 和旋律;聽完依序點出你聽到的唱名,高低八度會用上、下加點標示作參考,同唱名不同八度都算對。可以不限次重聽;點已填的格子可以修改那一格。全部填完後,按「確認」才會判定,按之前還能改。'
+    : '按播放,聽前導和弦 I - V7 - I 和旋律;聽完從七個唱名依序點出你聽到的音。可以不限次重聽;點已填的格子可以修改那一格。全部填完後,按「確認」才會判定,按之前還能改。';
 }
 function renderSlots(n) {
   const s = $('slots');
@@ -439,16 +443,26 @@ function pickMatch(key, i) {
 }
 function handlePick(key, btn) {
   const len = ITEMS[itemIdx].length;
-  if (idPicks.length >= len) return; // 填滿判定後鎖定,要改就走重答
+  if (graded) return; // 按確認判定後鎖定,要改就走重答
   const slots = [...$('slots').children];
   let pos;
   if (pickCursor >= 0 && pickCursor < idPicks.length) { pos = pickCursor; idPicks[pos] = key; } // 單格修改
+  else if (idPicks.length >= len) { pos = len - 1; idPicks[pos] = key; } // 填滿尚未確認:再點唱名=取代最後一格
   else { pos = idPicks.length; idPicks.push(key); }
   pickCursor = (pickCursor >= 0 && pos + 1 < idPicks.length) ? pos + 1 : -1; // 改完往下一格,到尾回接續
+  if (idPicks.length >= len) pickCursor = -1; // 已填滿:改完不再往下跳,避免誤蓋下一格
   slots[pos].innerHTML = pickLabel(key);
   slots[pos].classList.add('fill');
   markSlotCursor();
-  if (idPicks.length === len) {
+  $('confirm').hidden = idPicks.length < len; // 填滿後出現「確認」,按下才判定
+}
+function gradePicks() {
+  const len = ITEMS[itemIdx].length;
+  const slots = [...$('slots').children];
+  if (graded || idPicks.length < len) return;
+  graded = true;
+  $('confirm').hidden = true;
+  {
     pickCursor = -1;
     $('slots').classList.remove('answering');
     const ok = idPicks.every((k, i) => pickMatch(k, i));
@@ -503,14 +517,15 @@ $('slots').onclick = (e) => {
   if (!slot) return;
   const i = [...$('slots').children].indexOf(slot);
   if (i < 0) return;
-  if (idPicks.length >= ITEMS[itemIdx].length) return; // 揭曉後鎖定
+  if (graded) return; // 揭曉後鎖定
   if (i < idPicks.length) pickCursor = i;
   else if (i === idPicks.length) pickCursor = -1;
   else return;
   markSlotCursor();
 };
+$('confirm').onclick = () => gradePicks();
 $('retry').onclick = () => { // 重答同一題:重聽後重新作答;成績以第一次計
-  idPicks = []; pickCursor = -1;
+  idPicks = []; pickCursor = -1; graded = false; $('confirm').hidden = true;
   $('fb').innerHTML = '';
   $('next').hidden = true;
   $('retry').hidden = true;

@@ -235,14 +235,22 @@ const SB = (function () {
   function cleanSegs(segs, expectedN, exp) {
     let s = segs.slice();
     // 音與音之間極短(<=0.12s)、音高落在前後兩音之間的段是滑音,先拿掉,數量才算得準
-    for (let again = true; again;) { again = false; for (let i = 1; i + 1 < s.length; i++) { const w = s[i].dur <= 0.10 ? 1.5 : 0.5, lo = Math.min(s[i - 1].m, s[i + 1].m) - w, hi = Math.max(s[i - 1].m, s[i + 1].m) + w; if (s[i].dur <= 0.12 && s[i].m >= lo && s[i].m <= hi) { s.splice(i, 1); again = true; break; } } }
+    for (let again = true; again;) { again = false; for (let i = 1; i + 1 < s.length; i++) { const w = 1.5, lo = Math.min(s[i - 1].m, s[i + 1].m) - w, hi = Math.max(s[i - 1].m, s[i + 1].m) + w; if (s[i].dur <= 0.12 && s[i].m >= lo && s[i].m <= hi) { s.splice(i, 1); again = true; break; } } }
     s = s.filter(x => x.dur >= 0.085);
+    // 收音尾的殘影:很短、緊貼前一個音、音量明顯變小、音高接近的段,併回前一個音(不該當成錯音)
+    const meanR = x => (x.rs && x.rs.length) ? x.rs.reduce((a, b) => a + b, 0) / x.rs.length : 0;
+    for (let i = 1; i < s.length; i++) {
+      const p = s[i - 1], c = s[i];
+      if (c.dur < 0.2 && c.t0 - p.t1 < 0.08 && Math.abs(c.m - p.m) <= 1.5 && meanR(c) < 0.6 * meanR(p)) { p.t1 = c.t1; p.dur = p.t1 - p.t0 + 0.02; s.splice(i, 1); i--; }
+    }
+    // 音與音之間的滑音殘段:計算數量時不列入
+    const blipN = arr => { let n2 = 0; for (let j = 1; j + 1 < arr.length; j++) { const x = arr[j]; if (x.dur <= 0.16 && x.m >= Math.min(arr[j - 1].m, arr[j + 1].m) - 1.5 && x.m <= Math.max(arr[j - 1].m, arr[j + 1].m) + 1.5) n2++; } return n2; };
     // 只有在偵測到的音比題目多時,才把「音高很近、間隔很小」的相鄰段合併回去(多半是被誤切);
     // 不多的話保留切點,這樣 sol sol / la la 這種同音重複不會被吃掉。
     const mergeAt = k => { const l = s[k], x = s[k + 1]; const m = Object.assign({}, l); m.m = (l.m * l.n + x.m * x.n) / (l.n + x.n); m.n = l.n + x.n; m.t1 = x.t1; m.dur = m.t1 - m.t0 + 0.02; s.splice(k, 2, m); };
     while (s.length > expectedN) {
       // 先拿掉音與音之間很短的滑音段(音高落在前後兩音之間),再考慮併段
-      let bl = -1; for (let i = 1; i + 1 < s.length; i++) { const w = s[i].dur <= 0.10 ? 1.5 : 0.5, lo = Math.min(s[i - 1].m, s[i + 1].m) - w, hi = Math.max(s[i - 1].m, s[i + 1].m) + w; if (s[i].dur <= 0.16 && s[i].m >= lo && s[i].m <= hi && (bl < 0 || s[i].dur < s[bl].dur)) bl = i; }
+      let bl = -1; for (let i = 1; i + 1 < s.length; i++) { const w = 1.5, lo = Math.min(s[i - 1].m, s[i + 1].m) - w, hi = Math.max(s[i - 1].m, s[i + 1].m) + w; if (s[i].dur <= 0.16 && s[i].m >= lo && s[i].m <= hi && (bl < 0 || s[i].dur < s[bl].dur)) bl = i; }
       if (bl >= 0) { s.splice(bl, 1); continue; }
       let k = -1, bg = 1e9;
       for (let i = 0; i + 1 < s.length; i++) { const d = Math.abs(s[i].m - s[i + 1].m), g = s[i + 1].t0 - s[i].t1; if (d < 0.25 && g < 0.06 && g < bg) { bg = g; k = i; } }
@@ -266,18 +274,20 @@ const SB = (function () {
     }
     // 偵測到的比題目少,而且題目本來就有「連續同音」:把特別長的段從能量最低處(沒有明顯凹陷就從中間)切開。
     // 只切題目裡有相鄰同音的數量那麼多次,而且只切明顯比一般音長的段,避免把長音當成兩個音。
-    if (exp && s.length < expectedN) {
+    if (exp && s.length - blipN(s) < expectedN) {
       let rep = 0; for (let i = 1; i < exp.length; i++) if (exp[i] === exp[i - 1]) rep++;
       let guard = 0;
-      while (s.length < expectedN && rep > 0 && guard++ < 4) {
+      while (s.length - blipN(s) < expectedN && rep > 0 && guard++ < 4) {
         let k = -1; s.forEach((x, i) => { if (x.ms && (k < 0 || x.dur > s[k].dur)) k = i; });
         if (k < 0) break;
         const x = s[k], others = s.filter((_, i) => i !== k).map(o => o.dur), typ = others.length ? Math.max(0.3, Math.min(0.9, median(others))) : 0.5;
         if (x.dur < 1.35 * typ || x.dur < 0.7) break;
-        const L = x.ms.length, want = Math.min(rep + 1, expectedN - s.length + 1, Math.max(2, Math.round(x.dur / typ)));
+        const L = x.ms.length, want = Math.min(rep + 1, expectedN - (s.length - blipN(s)) + 1, Math.max(2, Math.round(x.dur / typ)));
         const sm = x.rs.map((v, i) => { let t = 0, n = 0; for (let j = Math.max(0, i - 2); j <= Math.min(L - 1, i + 2); j++) { t += x.rs[j]; n++; } return t / n; });
+        // 切點偏好「能量凹陷後又有回攻」的位置(連唱同音之間的小 re-attack)
+        const rise = i => { let mx = 0; for (let j = i + 1; j <= Math.min(L - 1, i + 8); j++) if (sm[j] > mx) mx = sm[j]; return mx - sm[i]; };
         const cands = []; for (let i = Math.floor(L * 0.15); i < Math.ceil(L * 0.85); i++) if (sm[i] <= sm[i - 1] && sm[i] <= sm[i + 1]) cands.push(i);
-        cands.sort((p, q) => sm[p] - sm[q]); const cuts = [];
+        cands.sort((p, q) => (sm[p] - 0.25 * rise(p)) - (sm[q] - 0.25 * rise(q))); const cuts = [];
         cands.forEach(i => { if (cuts.length < want - 1 && cuts.every(j => Math.abs(j - i) >= 0.2 / 0.01)) cuts.push(i); });
         for (let q = 1; cuts.length < want - 1 && q < want; q++) { const i = Math.round(L * q / want); if (cuts.every(j => Math.abs(j - i) >= 8)) cuts.push(i); }
         cuts.sort((p, q) => p - q); const edges = [0].concat(cuts, [L]), pieces = [];
@@ -337,6 +347,40 @@ const SB = (function () {
     }
     return { notes, ok, slope };
   }
+  // 同音連唱中標漏音的位置:段落之間的大空隙才是漏音;剩下的缺額放在連唱段最後(假設唱到後面停了)
+  function fixRunMissing(asg, segs, exp) {
+    const N = exp.length;
+    const gaps = []; for (let q = 1; q < segs.length; q++) { const g = segs[q].t0 - segs[q - 1].t1; if (g >= 0 && g < 1.5) gaps.push(g); }
+    gaps.sort((a, b) => a - b); const gTyp = gaps.length ? gaps[gaps.length >> 1] : 0.12;
+    let i = 0;
+    while (i < N) {
+      let j = i; while (j + 1 < N && exp[j + 1] === exp[i]) j++;
+      if (j > i) {
+        const slots = []; for (let q = i; q <= j; q++) slots.push(q);
+        const pairs = slots.filter(q => asg[q] >= 0).map(q => segs[asg[q]]).map((s2, k2) => ({ idx: segs.indexOf(s2), s: s2 })).sort((a, b) => a.s.t0 - b.s.t0);
+        const missN = slots.length - pairs.length;
+        if (missN > 0 && pairs.length) {
+          const durs = pairs.map(p => p.s.t1 - p.s.t0).sort((a, b) => a - b), d = durs[durs.length >> 1] || 0.5, step = d + gTyp;
+          const afterK = new Array(pairs.length).fill(0); let left = missN;
+          for (let a = 0; a + 1 < pairs.length && left > 0; a++) {
+            const gap = pairs[a + 1].s.t0 - pairs[a].s.t1;
+            let k = Math.round((gap - gTyp) / step);
+            if (gap > gTyp + 0.5 * step && k > 0) { k = Math.min(k, left); afterK[a] = k; left -= k; }
+          }
+          afterK[pairs.length - 1] += left;
+          const out = {}; let si = 0, hole = 0;
+          slots.forEach(q => {
+            if (hole > 0) { out[q] = -1; hole--; return; }
+            if (si < pairs.length) { out[q] = pairs[si].idx; hole = afterK[si]; si++; }
+            else out[q] = -1;
+          });
+          slots.forEach(q => { asg[q] = out[q]; });
+        }
+      }
+      i = j + 1;
+    }
+    return asg;
+  }
   function grade(segs, exp, tol) {
     tol = tol || 0.5; const N = exp.length, ps = segs.map(s => s.m);
     // 很短、音高落在前後兩音之間的段多半是音與音之間的滑音,略過它的成本比較低
@@ -356,9 +400,15 @@ const SB = (function () {
     // 有些情況第一個音當基準本身就全對,優先採用
     const a0 = align(ps, exp, ps[0] - exp[0], tol, sk), ev0 = evalAsg(ps, exp, ps[0] - exp[0], a0.asg, tol);
     const use = (ev0.ok >= ev.ok) ? { ev: ev0, base: ps[0] - exp[0], asg: a0.asg } : { ev, base: best.base, asg: best.a.asg };
-    res.notes = use.ev.notes; res.slope = use.ev.slope; res.base = use.base; res.firstBase = (use.base === ps[0] - exp[0]);
-    const used = use.asg.filter(x => x >= 0).length; res.extra = Math.max(0, segs.length - used);
-    res.allOk = use.ev.ok === N; return res;
+    const asgF = fixRunMissing(use.asg.slice(), segs, exp);
+    const evF = evalAsg(ps, exp, use.base, asgF, tol);
+    res.notes = evF.notes; res.slope = evF.slope; res.base = use.base; res.firstBase = (use.base === ps[0] - exp[0]);
+    const used = asgF.filter(x => x >= 0).length;
+    // 滑音殘段(被略過的短段)不算進「聽到幾個音」與「多了幾個」
+    let bl = 0; segs.forEach((sg, j) => { if (asgF.indexOf(j) >= 0) return; if (sg.dur <= 0.16 && j > 0 && j < segs.length - 1 && sg.m >= Math.min(segs[j - 1].m, segs[j + 1].m) - 1.5 && sg.m <= Math.max(segs[j - 1].m, segs[j + 1].m) + 1.5) bl++; });
+    res.count = segs.length - bl;
+    res.extra = Math.max(0, res.count - used);
+    res.allOk = evF.ok === N; return res;
   }
   // 參考音遮蔽:錄音裡真的聽到一段穩定、與參考音同音高的長音(從參考音開頭附近開始),才把該時段標成無聲。
   // 若參考音其實沒播出來(靜音鍵、瀏覽器阻擋),學生緊接著唱的音不會被誤刪。
@@ -385,7 +435,7 @@ const SB = (function () {
     return { tr, raw, segs, g: grade(segs, exp), mask };
   }
   // 錄音中即時用:最近一幀是否有聲
-  return { track, segment, cleanSegs, grade, analyze, toMidi, fold12, median };
+  return { track, segment, cleanSegs, grade, analyze, toneMask, toMidi, fold12, median };
 })();
 
 
@@ -635,9 +685,9 @@ function show(A, exp) {
     if (okN === N) lines.push('<b>你唱的每個音都在對的位置。</b>');
     else lines.push('<b>這次對了 ' + okN + ' / ' + N + ' 個音。</b>' + (okN * 2 >= N ? '大部分已經抓到了,' : (okN > 0 ? '有抓到幾個了,' : '')) + '再唱一次會更好。');
     const cueTip = window.__last.cfgNow.ref !== 'none' ? '聽完參考音、看到「請唱!」再開始唱。' : '';
-    if (okN === N) {} else if (A.segs.length <= N - 2) lines.push('我只聽到 ' + A.segs.length + ' 個音,應該唱 ' + N + ' 個。可能有些音太小聲沒收到(尤其是低音),靠近麥克風一點、整句用差不多的音量唱。' + cueTip)
-    else if (A.segs.length < N) lines.push('我只聽到 ' + A.segs.length + ' 個音,應該唱 ' + N + ' 個。每個唱名之間稍微分開、每個音唱穩一點。' + cueTip);
-    else if (g.extra > 0) lines.push('我聽到 ' + A.segs.length + ' 個音,多了 ' + g.extra + ' 個。每個音唱穩、不要滑來滑去。');
+    if (okN === N) {} else if (A.g.count <= N - 2) lines.push('我只聽到 ' + A.g.count + ' 個音,應該唱 ' + N + ' 個。可能有些音太小聲沒收到(尤其是低音),靠近麥克風一點、整句用差不多的音量唱。' + cueTip)
+    else if (A.g.count < N) lines.push('我只聽到 ' + A.g.count + ' 個音,應該唱 ' + N + ' 個。每個唱名之間稍微分開、每個音唱穩一點。' + cueTip);
+    else if (g.extra > 0) lines.push('我聽到 ' + A.g.count + ' 個音,多了 ' + g.extra + ' 個。每個音唱穩、不要滑來滑去。');
     notes.filter(n => !n.ok && !n.missing && isFinite(n.err)).slice(0, 3).forEach(n => {
       lines.push('第 ' + (n.i + 1) + ' 個音 ' + sylOf(cur.o[n.i]) + ':比正確的位置' + (n.err > 0 ? '高' : '低') + '了 ' + f1(Math.abs(n.errAdj)) + ' 個半音。');
     });
@@ -685,9 +735,30 @@ $('demo').onclick = () => {
   cur.o.forEach(o => { notes.push({ midi: baseM + o, t, d: 0.55 }); t += 0.65; });
   playUrl(seqWavUrl(notes));
 };
+function normForPlay(x, sr, segs) { // 只影響播放:逐段溫和補音量,安靜的音拉到最響段的 0.7 倍(上限 6 倍、不減弱),段邊界淡入淡出,最後軟限制防爆音
+  const y = new Float32Array(x);
+  if (!segs || !segs.length) return y;
+  const rmsOf = (a, b) => { let s = 0, n = 0; for (let i = Math.max(0, a); i < Math.min(b, x.length); i++) { s += x[i] * x[i]; n++; } return n ? Math.sqrt(s / n) : 0; };
+  const rs = segs.map(sg => rmsOf(Math.round(sg.t0 * sr), Math.round(sg.t1 * sr)));
+  const loudest = Math.max.apply(null, rs);
+  if (!loudest) return y;
+  const fade = Math.max(1, Math.round(sr * 0.03));
+  segs.forEach((sg, j) => {
+    if (!rs[j]) return;
+    const g = Math.max(1, Math.min(6, 0.7 * loudest / rs[j]));
+    if (g <= 1.001) return;
+    const a = Math.max(0, Math.round(sg.t0 * sr)), b = Math.min(y.length, Math.round(sg.t1 * sr));
+    for (let i = a; i < b; i++) {
+      const e = Math.min(1, (i - a) / fade, (b - 1 - i) / fade);
+      y[i] *= 1 + (g - 1) * Math.max(0, e);
+    }
+  });
+  for (let i = 0; i < y.length; i++) { const a = Math.abs(y[i]); if (a > 0.98) y[i] = Math.sign(y[i]) * (0.98 + (a - 0.98) / (1 + (a - 0.98) * 8)); } // 軟限制,不削波
+  return y;
+}
 $('playmine').onclick = () => {
   const L = window.__last; if (!L || !L.xAll || !L.xAll.length) return;
-  let x = L.xAll;
+  let x = normForPlay(L.xAll, L.sr, L.A.segs); // 補音量只為了好聽,不動分析用的原始錄音
   if (L.A.mask) x = x.subarray(Math.min(x.length, Math.round(L.A.mask.t1 * L.sr))); // 跳過參考音,從唱的部分開始
   playUrl(URL.createObjectURL(wavBlob(x, L.sr)));
 };

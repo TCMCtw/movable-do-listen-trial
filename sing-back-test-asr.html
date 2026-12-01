@@ -109,12 +109,13 @@
     <div class="note">所以你可以用自己舒服的高度唱,整句高一點或低一個八度都算對。每次唱完都會告訴你哪些音唱準了。沒有及格線,唱得好會慶祝,沒唱好也會告訴你哪裡可以再調整。</div>
     <div class="note">怎麼唱:按「🎤 開始唱」,把唱名從左到右唱完,按「唱完了」。每個音大約唱半秒到一秒最穩。結果頁裡,綠點是唱準的音,紅點是偏了的音,旁邊標出高了或低了多少(單位是「半音」,0.5 以內算準)。「聽我唱的」回放自己的錄音,「聽示範」聽正確唱法,有唱錯的音時,「聽錯的音比較」會先播你唱的、再播示範,讓你對照。</div>
     <div class="note" style="color:#b3261e;font-weight:600">語音辨識實驗版:唱的聲音會上傳到瀏覽器的語音辨識服務(用來確認唱了幾個唱名),請在安靜環境、一個字一個字唱清楚。</div>
-    <div class="note">規則:每題七個音,唱名不出 do re mi fa sol la ti。以你唱的第一個音為基準,整句唱高唱低、或差一個八度,都算對。太小聲或太短的音會聽不到,當作沒唱;一口氣連著唱、音與音之間不滑過去,辨識最準。電腦版練習時麥克風會保持開著,離開本頁就關閉;聲音只在你的手機或電腦裡處理,不會上傳。</div>
+    <div class="note" lang="en" style="color:#b3261e;font-weight:600">Speech-recognition experiment: your singing is uploaded to the browser's speech recognition service (used only to check how many syllables you sang). Please sing in a quiet place, one syllable at a time.</div>
+    <div class="note">規則:每題七個音,唱名不出 do re mi fa sol la ti。以你唱的第一個音為基準,整句唱高唱低、或差一個八度,都算對。太小聲或太短的音會聽不到,當作沒唱;一口氣連著唱、音與音之間不滑過去,辨識最準。電腦版練習時麥克風會保持開著,離開本頁就關閉;<b>這個實驗版會把你唱的聲音上傳到瀏覽器的語音辨識服務(iPhone Safari 是 Apple、Chrome 是 Google)來辨識唱名</b>,辨識不到或不支援時才只用本機偵測。</div>
     </div>
     <div id="ccEn" hidden>
     <div class="note" lang="en">What this page trains: What this page trains: sight-singing with movable-do solfege. The screen shows a row of syllables, for example do mi sol do sol mi do, and you sing them out loud. Only your pitch is measured, never your words. What counts is the distance between notes: your first sung note becomes the reference, and every later note must land at the right interval from it. Singing the whole row higher, lower, or in another octave is all correct.</div>
     <div class="note" lang="en">How to sing: tap「🎤 開始唱」(Start), sing the syllables left to right, then tap「唱完了」(Done). Holding each note for about half a second to one second works best. In the result, green dots are notes in tune and red dots are off, labeled with how high or low in semitones (within 0.5 counts as in tune).「聽我唱的」replays your recording,「聽示範」plays the model, and when a note is off,「聽錯的音比較」plays your note and then the model so you can compare.</div>
-    <div class="note" lang="en">Rules: seven notes per round, using only do re mi fa sol la ti. Notes sung too quietly or too short may not be picked up and count as not sung. Singing in one breath without sliding between notes gives the best detection. On desktop the mic stays on while you practice and turns off when you leave this page; audio is processed only on your phone or computer and is never uploaded.</div>
+    <div class="note" lang="en">Rules: seven notes per round, using only do re mi fa sol la ti. Notes sung too quietly or too short may not be picked up and count as not sung. Singing in one breath without sliding between notes gives the best detection. On desktop the mic stays on while you practice and turns off when you leave this page; <b>in this experimental version your sung audio is uploaded to the browser's built-in speech recognition service (Apple on iPhone Safari, Google on Chrome) to recognize the solfege names</b>; if recognition is unsupported or fails, only the on-device detector is used.</div>
     </div>
   </div>
 
@@ -159,7 +160,7 @@
       <button type="button" class="btn" id="nextq" hidden>下一題</button>
     </div>
   </div>
-  <footer>語音辨識實驗版 build 2026-12-01 23:10(ASR),只給測試使用。<b>這個版本會把你唱的聲音送到瀏覽器內建的語音辨識服務(iPhone Safari 是 Apple、Chrome 是 Google)來辨識唱名,不是只在你的手機或電腦裡處理;辨識不到或不支援時,就只用本機的偵測。</b>電腦版練習期間麥克風會保持開著,離開本頁就關閉。</footer>
+  <footer>語音辨識實驗版 build 2026-12-01 23:23(ASR),只給測試使用。<b>這個版本會把你唱的聲音送到瀏覽器內建的語音辨識服務(iPhone Safari 是 Apple、Chrome 是 Google)來辨識唱名,不是只在你的手機或電腦裡處理;辨識不到或不支援時,就只用本機的偵測。</b>電腦版練習期間麥克風會保持開著,離開本頁就關閉。</footer>
 </div>
 <script>
 // ===== 唱名唱回去:音高追蹤、切音、相對音高評分(純函式,可在 node 測試)=====
@@ -565,13 +566,33 @@ const SB = (function () {
   }
   function analyze(x, sr, exp, opt) {
     const tr = track(x, sr, opt && opt.tone ? [opt.tone.t0, opt.tone.t1] : null);
-    const mask = opt && opt.tone ? toneMask(tr, opt.tone) : null;
+    let mask = opt && opt.tone ? toneMask(tr, opt.tone) : null;
+    // 備援(只有參考音確實播過時才跑):時間推算失準導致遮蔽失敗時,改用內容判斷——錄音最前面有一段又長(>=1.0s)、又和參考音同音高(±0.35)、
+    // 音高幾乎不動(中段 80% 的幀音高範圍 <=0.25 半音)的段,就是漏進麥克風的參考音。學生唱的音有自然起伏,不會這麼平。
+    let leak = false;
+    if (!mask && opt && opt.tone && isFinite(opt.tone.m)) {
+      const r0 = segment(tr), s0 = r0[0];
+      if (s0 && s0.dur >= 1.0 && s0.t0 < 1.0 && Math.abs(s0.m - opt.tone.m) <= 0.35) {
+        const a = Math.floor(s0.ms.length * 0.1), b = Math.ceil(s0.ms.length * 0.9), mid = s0.ms.slice(a, b);
+        if (Math.max.apply(null, mid) - Math.min.apply(null, mid) <= 0.25) { mask = { t0: s0.t0 - 0.05, t1: s0.t1 + 0.15 }; leak = true; }
+      }
+    }
     if (mask) tr.fr.forEach(f => { if (f.t >= mask.t0 && f.t <= mask.t1) f.v = false; });
     const raw = segment(tr); let segs = cleanSegs(raw, exp.length, exp);
     let fq = (opt && opt.noFill) ? { segs, added: [] } : fillQuiet(tr, segs, exp.length); segs = fq.segs;
     // 語音辨識聽到的唱名數 >= 題目音數、但切出的段還不夠:放寬補收條件再試一次(只在這個情況)
-    let relaxed = false; if (opt && opt.asrCount >= exp.length && segs.length < exp.length) { const f2 = fillQuiet(tr, segs, exp.length, true); if (f2.added.length) { relaxed = true; fq = { segs: f2.segs, added: fq.added.concat(f2.added) }; segs = f2.segs; } }
-    return { tr, raw, segs, g: grade(segs, exp), mask, quietAdded: fq.added, relaxed };
+    let relaxed = false;  if (opt && opt.asrCount >= exp.length && segs.length < exp.length) { const f2 = fillQuiet(tr, segs, exp.length, true); if (f2.added.length) { relaxed = true; fq = { segs: f2.segs, added: fq.added.concat(f2.added) }; segs = f2.segs; } }
+    let g0 = grade(segs, exp), recov = [];
+    // 語音辨識聽到的唱名數 >= 題目音數、但還有音沒配上:把「被清理丟掉」的原始段加回去試試;只有「配對正確的音數嚴格增加」才採用
+    if (opt && opt.asrCount >= exp.length && g0.notes.some(n => n.missing)) {
+      const inSegs = new Set(segs.map(q => q.t0)), cands = raw.filter(q => !inSegs.has(q.t0) && q.dur >= 0.12);
+      for (const c of cands) {
+        const trial = segs.concat([c]).sort((p, q) => p.t0 - q.t0), g1 = grade(trial, exp);
+        const ok0 = g0.notes.filter(n => n.ok).length, ok1 = g1.notes.filter(n => n.ok).length, miss1 = g1.notes.filter(n => n.missing).length;
+        if (ok1 > ok0 && miss1 < g0.notes.filter(n => n.missing).length) { segs = trial; g0 = g1; recov.push(c); }
+      }
+    }
+    return { tr, raw, segs, g: g0, mask, quietAdded: fq.added, relaxed, leak, recovered: recov };
   }
   // 錄音中即時用:最近一幀是否有聲
   return { track, segment, fillQuiet, countSolfege, cleanSegs, grade, analyze, toneMask, toMidi, fold12, median, missDiag, betweenDiag };
@@ -909,6 +930,10 @@ function show(A, exp) {
       const q = bd.byTarget[n.i], lowI = Math.min(n.i, q.b), highI = Math.max(n.i, q.b);
       const dv = ix => (ix === n.i ? q.devM : q.devB), pt = ix => sylOf(cur.o[ix]) + (dv(ix) > 0 ? ' 高 ' : ' 低 ') + f1(Math.abs(dv(ix))) + ' 個半音';
       lines.push('第 ' + (lowI + 1) + ' 個音 ' + sylOf(cur.o[lowI]) + ' 和第 ' + (highI + 1) + ' 個音 ' + sylOf(cur.o[highI]) + ':我只聽到一個音,高度落在兩個音中間(比 ' + pt(lowI) + ',比 ' + pt(highI) + ')。這兩個音都不準,要唱成兩個不同的音。');
+    });
+    notes.filter(n => n.missing && !bd.byTarget[n.i] && !md.byTarget[n.i]).slice(0, 3).forEach(n => {
+      if (A.g.count < N) return; // 段數不足時,上面已有「只聽到 N 個音」的說明
+      lines.push('第 ' + (n.i + 1) + ' 個音 ' + sylOf(cur.o[n.i]) + ':這個音我沒抓到(沒聽到,或太短、太小聲)。' + (A.recovered && A.recovered.length ? '' : ''));
     });
     notes.filter(n => n.missing && !bd.byTarget[n.i] && md.byTarget[n.i]).forEach(n => {
       const d2 = md.byTarget[n.i];

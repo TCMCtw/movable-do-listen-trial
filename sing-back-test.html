@@ -26,6 +26,7 @@
   .btn{font-family:inherit;font-size:15px;border-radius:10px;border:1.5px solid var(--line);background:#2b3f4a;color:var(--paper);padding:9px 16px;cursor:pointer;-webkit-tap-highlight-color:transparent}
   .btn:disabled{opacity:.45;cursor:default}
   .btn.pri{background:var(--teal);border-color:var(--teal)}
+  #langbtn{float:right;font-size:12px;padding:3px 10px;border-radius:8px;border:1.5px solid var(--line);background:#2b3f4a;color:var(--paper);cursor:pointer;font-family:inherit;letter-spacing:0;-webkit-tap-highlight-color:transparent}
   #confirm{font-size:20px;font-weight:700;min-height:54px;width:100%;margin:6px 0 2px}
   .btn.tealt{background:var(--teal-bright);border-color:var(--teal-bright);color:#0d1f1d;font-weight:700}
   .btn.ch.sel{border-color:var(--teal-bright);background:#1e4f4a}
@@ -102,14 +103,18 @@
   </header>
 
   <div class="card">
-    <h2>這一頁練什麼</h2>
+    <h2>這一頁練什麼<button id="langbtn" type="button">EN</button></h2>
+    <div id="ccZh">
     <div class="note">畫面給你一串唱名(例如 do mi sol do sol mi do),你把它唱出來。我們只聽你唱的「音高」,不辨識你唱的字。重點是音與音之間的距離對不對:以你唱的第一個音當作基準,後面每個音和它的距離要符合唱名。</div>
     <div class="note">所以你可以用自己舒服的高度唱,整句高一點或低一個八度都算對。每次唱完都會告訴你哪些音唱準了。沒有及格線,唱得好會慶祝,沒唱好也會告訴你哪裡可以再調整。</div>
     <div class="note">怎麼唱:按「🎤 開始唱」,把唱名從左到右唱完,按「唱完了」。每個音大約唱半秒到一秒最穩。結果頁裡,綠點是唱準的音,紅點是偏了的音,旁邊標出高了或低了多少(單位是「半音」,0.5 以內算準)。「聽我唱的」回放自己的錄音,「聽示範」聽正確唱法,有唱錯的音時,「聽錯的音比較」會先播你唱的、再播示範,讓你對照。</div>
     <div class="note">規則:每題七個音,唱名不出 do re mi fa sol la ti。以你唱的第一個音為基準,整句唱高唱低、或差一個八度,都算對。太小聲或太短的音會聽不到,當作沒唱;一口氣連著唱、音與音之間不滑過去,辨識最準。電腦版練習時麥克風會保持開著,離開本頁就關閉;聲音只在你的手機或電腦裡處理,不會上傳。</div>
-    <div class="note" lang="en" style="border-top:1px solid var(--line);padding-top:10px;margin-top:10px">EN · What this page trains: sight-singing with movable-do solfege. The screen shows a row of syllables, for example do mi sol do sol mi do, and you sing them out loud. Only your pitch is measured, never your words. What counts is the distance between notes: your first sung note becomes the reference, and every later note must land at the right interval from it. Singing the whole row higher, lower, or in another octave is all correct.</div>
+    </div>
+    <div id="ccEn" hidden>
+    <div class="note" lang="en">What this page trains: What this page trains: sight-singing with movable-do solfege. The screen shows a row of syllables, for example do mi sol do sol mi do, and you sing them out loud. Only your pitch is measured, never your words. What counts is the distance between notes: your first sung note becomes the reference, and every later note must land at the right interval from it. Singing the whole row higher, lower, or in another octave is all correct.</div>
     <div class="note" lang="en">How to sing: tap「🎤 開始唱」(Start), sing the syllables left to right, then tap「唱完了」(Done). Holding each note for about half a second to one second works best. In the result, green dots are notes in tune and red dots are off, labeled with how high or low in semitones (within 0.5 counts as in tune).「聽我唱的」replays your recording,「聽示範」plays the model, and when a note is off,「聽錯的音比較」plays your note and then the model so you can compare.</div>
     <div class="note" lang="en">Rules: seven notes per round, using only do re mi fa sol la ti. Notes sung too quietly or too short may not be picked up and count as not sung. Singing in one breath without sliding between notes gives the best detection. On desktop the mic stays on while you practice and turns off when you leave this page; audio is processed only on your phone or computer and is never uploaded.</div>
+    </div>
   </div>
 
   <div class="card" id="setupcard">
@@ -153,7 +158,7 @@
       <button type="button" class="btn" id="nextq" hidden>下一題</button>
     </div>
   </div>
-  <footer>測試版 build 2026-12-01 16:57,只給測試使用。電腦版練習期間麥克風會保持開著,離開本頁就關閉。麥克風的聲音只在你的手機或電腦裡處理,不會上傳。</footer>
+  <footer>測試版 build 2026-12-01 19:22,只給測試使用。電腦版練習期間麥克風會保持開著,離開本頁就關閉。麥克風的聲音只在你的手機或電腦裡處理,不會上傳。</footer>
 </div>
 <script>
 // ===== 唱名唱回去:音高追蹤、切音、相對音高評分(純函式,可在 node 測試)=====
@@ -479,7 +484,7 @@ const SB = (function () {
       }
     });
     const explained = Object.keys(byTarget).length;
-    return { byTarget, explained, suppressExtra: explained > 0 && explained >= g.extra };
+    return { byTarget, explained, suppressExtra: explained > 0 && explained >= g.extra, medOct };
   }
   // 參考音遮蔽:錄音裡真的聽到一段穩定、與參考音同音高的長音(從參考音開頭附近開始),才把該時段標成無聲。
   // 若參考音其實沒播出來(靜音鍵、瀏覽器阻擋),學生緊接著唱的音不會被誤刪。
@@ -815,7 +820,7 @@ function show(A, exp) {
     });
   }
   if (g.allOk && g.extra > 0) lines.push('<span class="cap">(另外多聽到 ' + g.extra + ' 個雜音或短音,我先忽略了。)</span>');
-  if (notes.some(n => n.octave !== 0 && !n.missing && n.ok)) lines.push('<span class="cap">(有些音跳了八度,音名是對的,不算錯。)</span>');
+  if (notes.some(n => !n.missing && n.ok && n.octave !== md.medOct)) lines.push('<span class="cap">(有些音跳了八度,音名是對的,不算錯。)</span>'); // 相對旋律八度中位數:整段都低/高八度不算跳,只有偏離主旋律八度的音才算
   $('verdict').innerHTML = lines.join('<br>');
   // 參考音提醒(不影響對錯)
   const n0 = notes.find(n => !n.missing && isFinite(n.midi)); // 八度提醒用第一個唱到的音的原始 MIDI 推算 do;g.base 是相對擬合值,八度位置任意,不能拿來比絕對音高
@@ -935,6 +940,14 @@ function buildDebug() {
   dbgData = t.join('\n'); $('dbgtxt').textContent = dbgData; $('dbg').hidden = false;
   if (L.xAll && L.xAll.length) { const u = URL.createObjectURL(wavBlob(L.xAll, L.sr)); $('dlwav').href = u; $('dlwav').download = 'sing-back-' + Date.now() + '.wav'; }
 }
+// 說明區中/英切換:預設中文,一次只顯示一種,localStorage 記住選擇(與聽辨/Sing-along 同一套 try/catch 作法,LINE 內建瀏覽器可用,不需登入)
+(function () {
+  const key = 'tcmc-sb-lang'; let lang = 'zh';
+  try { lang = localStorage.getItem(key) === 'en' ? 'en' : 'zh'; } catch (e) {}
+  function apply() { $('ccZh').hidden = lang !== 'zh'; $('ccEn').hidden = lang === 'zh'; $('langbtn').textContent = lang === 'zh' ? 'EN' : '中文'; }
+  $('langbtn').onclick = () => { lang = lang === 'zh' ? 'en' : 'zh'; try { localStorage.setItem(key, lang); } catch (e) {} apply(); };
+  apply();
+})();
 $('cpdbg').onclick = () => { try { navigator.clipboard.writeText(dbgData); $('cpdbg').textContent = '已複製'; } catch (e) { $('cpdbg').textContent = '請直接截圖'; } };
 
 </script>

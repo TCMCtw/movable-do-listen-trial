@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>看唱名唱出來 · 測試版</title>
+<style>
+  :root{--charcoal:#2E3A3F;--teal:#0B6E6E;--teal-bright:#2FBFAA;--gold:#E8A33D;--green:#33D17A;--paper:#EAF2F1;--muted:#8FA3A0;--danger:#E2685A;--dbg:#20313a;--card:#24333b;--line:#33505b;}
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  body{margin:0;background:var(--dbg);color:var(--paper);font-family:"Noto Sans TC","PingFang TC",-apple-system,sans-serif;line-height:1.65;}
+  .wrap{max-width:640px;margin:0 auto;padding:18px 14px 40px}
+  header{margin-bottom:14px}
+  .brand{font-size:12px;letter-spacing:2px;color:var(--teal-bright);font-weight:700}
+  h1{font-size:22px;margin:6px 0 4px}
+  .en{font-size:12px;letter-spacing:2.5px;color:var(--muted);font-weight:600}
+  .badge{display:inline-block;margin-top:8px;font-size:12px;color:var(--gold);border:1px solid var(--gold);border-radius:20px;padding:3px 12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}
+  h2{font-size:16px;margin:0 0 8px;color:var(--teal-bright);letter-spacing:1px}
+  .note{font-size:13.5px;color:#cfe0dd;margin:8px 0}
+  .cap{font-size:12px;color:var(--muted);margin:8px 0 4px}
+  .cap.grp{font-weight:700;color:var(--paper);margin-top:12px}
+  .controls{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+  .btn{font-family:inherit;font-size:15px;border-radius:10px;border:1.5px solid var(--line);background:#2b3f4a;color:var(--paper);padding:9px 16px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .btn:disabled{opacity:.45;cursor:default}
+  .btn.pri{background:var(--teal);border-color:var(--teal)}
+  #confirm{font-size:20px;font-weight:700;min-height:54px;width:100%;margin:6px 0 2px}
+  .btn.tealt{background:var(--teal-bright);border-color:var(--teal-bright);color:#0d1f1d;font-weight:700}
+  .btn.ch.sel{border-color:var(--teal-bright);background:#1e4f4a}
+  .btn.bok{background:var(--green);border-color:var(--green);color:#0d1f1d}
+  .btn.bbad{background:var(--danger);border-color:var(--danger);color:#2b1210}
+  .btn.bok:disabled,.btn.bbad:disabled{opacity:1}
+  .choices{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
+  #choices4{display:flex;flex-wrap:wrap;gap:8px}
+  #choices4 .btn.ch{flex:0 0 auto}
+  #score{font-size:14px;font-weight:600;line-height:1.7;margin:2px 0 8px}
+  .mel{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0;min-height:52px;align-items:center}
+  .syl{font-size:22px;font-weight:700;min-width:44px;text-align:center;padding:6px 8px;border-radius:10px;border:1.5px solid var(--line)}
+  .syl.cur{border-color:var(--teal-bright);color:var(--teal-bright);background:#1e4f4a}
+  .syl.ok{border-color:var(--green);color:var(--green)}
+  .syl.bad{border-color:var(--danger);color:var(--danger)}
+  .syl.unknown{color:var(--muted)}
+  .syl.skip{border-style:dashed;color:var(--muted)}
+  .pitchbar{height:8px;background:#1a2a32;border-radius:4px;position:relative;margin:6px 0;overflow:hidden}
+  .pitchbar>i{position:absolute;top:0;bottom:0;width:6px;background:var(--muted);border-radius:3px;left:50%;transition:left .08s}
+  .pitchread{font-size:12px;color:var(--muted);text-align:center;min-height:18px}
+  .verdict{font-size:15px;line-height:1.6;margin:8px 0}
+  .tok{color:var(--green)}
+  .tbad{color:var(--danger)}
+  .slots{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0}
+  .slot{width:44px;height:44px;border-radius:10px;border:1.5px dashed var(--line);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px;color:var(--muted)}
+  .slot.fill{border-style:solid;color:var(--paper)}
+  .slots.answering .slot.fill{cursor:pointer}
+  .slot.cur{border-color:#E8A33D;border-style:solid;color:#E8A33D}
+  .slot.ok{border-color:var(--green);color:var(--green)}
+  .slot.bad{border-color:var(--danger);color:var(--danger)}
+  .cele{position:fixed;inset:0;pointer-events:none;z-index:60;overflow:hidden}
+  .cele-piece{position:absolute;top:-14px;animation:cele-fall linear forwards}
+  @keyframes cele-fall{to{transform:translateY(var(--fall,700px)) rotate(540deg);opacity:.9}}
+  footer{margin-top:18px;font-size:11.5px;color:var(--muted);text-align:center;line-height:1.7}
+  a,a:visited{color:#7FE3D3;text-decoration:underline;text-underline-offset:2px}
+  a:hover,a:focus-visible{color:#C4F3EA}
+  footer a{color:inherit}
+  .big{font-size:34px;font-weight:800;text-align:center;margin:6px 0}
+  @media (min-width:900px){.wrap{max-width:720px}}
+
+    .sylmark { position:relative; display:inline-block; padding:0 1px; }
+    .sylmark .dot { position:absolute; left:50%; transform:translateX(-50%); width:5px; height:5px; border-radius:50%; background:currentColor; }
+    .sylmark .dot.up { top:-7px; } .sylmark .dot.dn { bottom:-7px; }
+    .num { font-size:0.78em; opacity:0.72; margin-left:3px; }
+    .autokey-hl { display:inline-flex; align-items:center; gap:9px; font-size:16px; font-weight:600; color:#f2f5f7; background:rgba(232,163,61,.13); border:1px solid var(--gold); border-radius:10px; padding:9px 13px; }
+    .autokey-hl input { width:19px; height:19px; accent-color:var(--gold); margin:0; }
+    @keyframes akPulse { 0%, 100% { background:rgba(232,163,61,.13); box-shadow:0 0 0 0 rgba(232,163,61,0); } 50% { background:rgba(232,163,61,.30); box-shadow:0 0 14px 2px rgba(232,163,61,.45); } }
+    .autokey-hl { animation:akPulse 1.1s ease-in-out 3; }
+    @media (prefers-reduced-motion: reduce) { .autokey-hl { animation:none; } }
+
+  .syl{font-size:26px;min-width:56px}
+  #go{font-size:22px;font-weight:700;min-height:64px;width:100%;margin:8px 0}
+  #stopbtn{font-size:20px;font-weight:700;min-height:56px;width:100%;margin:6px 0}
+  .opt{flex:1 1 140px}
+  #status.cue{color:var(--teal-bright);font-size:20px !important;font-weight:700;animation:cuepulse .6s ease 3}
+  @keyframes cuepulse{50%{transform:scale(1.12)}}
+  .meterwrap{height:10px;background:#1a2a32;border-radius:5px;overflow:hidden;margin:8px 0}
+  #meter{height:100%;width:0;background:var(--green);transition:width .08s}
+  #chart{width:100%;max-width:600px;display:block;margin:8px auto;background:#1a2a32;border-radius:10px}
+  .warn{background:#3a2b22;border:1px solid var(--gold);border-radius:10px;padding:10px;font-size:14px;color:#f5d9a8;margin:8px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">TCMC · 首調 SOLFÈGE</div>
+    <h1>看唱名唱出來</h1>
+    <div class="en">MOVABLE DO: SING IT BACK · TEST</div>
+    <span class="badge">測試版 · 不公開 · 用麥克風</span>
+  </header>
+
+  <div class="card">
+    <h2>這一頁練什麼</h2>
+    <div class="note">畫面給你一串唱名(例如 do mi sol do sol mi do),你把它唱出來。我們只聽你唱的「音高」,不辨識你唱的字。重點是音與音之間的距離對不對:以你唱的第一個音當作基準,後面每個音和它的距離要符合唱名。</div>
+    <div class="note">所以你可以用自己舒服的高度唱,整句高一點或低一個八度都算對。每次唱完都會告訴你哪些音唱準了。沒有及格線,唱得好會慶祝,沒唱好也會告訴你哪裡可以再調整。</div>
+  </div>
+
+  <div class="card" id="setupcard">
+    <h2>開始前先選兩件事</h2>
+    <div class="cap grp">1. 你唱男聲還是女聲?(決定示範音的高低)</div>
+    <div class="controls"><button type="button" class="btn ch opt" data-voice="female">女聲</button><button type="button" class="btn ch opt" data-voice="male">男聲</button></div>
+    <div id="q2wrap" hidden>
+      <div class="cap grp">2. 要先播參考音嗎?</div>
+      <div class="controls">
+        <button type="button" class="btn ch opt" data-ref="none">不播</button>
+        <button type="button" class="btn ch opt" data-ref="do">先播 do</button>
+        <button type="button" class="btn ch opt" data-ref="start">先播這題的起音</button>
+      </div>
+      <div class="cap">先播 do:聽完再唱,我會告訴你你的 do 和示範差多少(只是提醒,不影響對錯)。先播起音:同樣比對你唱的第一個音。不播:就用你自己唱的第一個音當基準。</div>
+    </div>
+  </div>
+  <div class="cap" id="cfgsum" hidden><span></span> <button type="button" class="btn" id="chg" style="padding:3px 10px;font-size:13px">改設定</button></div>
+
+  <div class="card" id="practice" hidden>
+    <h2>唱出來</h2>
+    <div class="mel" id="sylrow"></div>
+    <div class="cap" id="status" style="text-align:center;font-size:14px"></div>
+    <div class="meterwrap" id="meterwrap" hidden><div id="meter"></div></div>
+    <button type="button" class="btn tealt" id="go">🎤 開始唱</button>
+    <button type="button" class="btn pri" id="stopbtn" hidden>唱完了</button>
+    <div class="warn" id="micmsg" hidden></div>
+    <div id="result" hidden>
+      <div class="verdict" id="verdict"></div>
+      <div class="cap" id="refnote"></div>
+    </div>
+    <canvas id="chart" hidden></canvas>
+    <details id="dbg" hidden style="margin:8px 0"><summary style="cursor:pointer;color:var(--muted);font-size:13px">除錯資訊(有問題時截圖給我們)</summary><pre id="dbgtxt" style="white-space:pre-wrap;word-break:break-all;font-size:11px;color:#cfe0dd;background:#1a2a32;border-radius:8px;padding:8px;margin:6px 0"></pre><div class="controls"><button type="button" class="btn" id="cpdbg" style="font-size:13px;padding:5px 10px">複製這些資訊</button><a class="btn" id="dlwav" style="font-size:13px;padding:5px 10px;text-decoration:none">下載這次錄音(wav)</a></div></details>
+    <div class="controls">
+      <button type="button" class="btn pri" id="again" hidden>再唱一次</button>
+      <button type="button" class="btn" id="demo" hidden>▶ 聽示範</button>
+      <button type="button" class="btn" id="nextq" hidden>下一題</button>
+    </div>
+  </div>
+  <footer>測試版,只給測試使用。麥克風的聲音只在你的手機或電腦裡處理,不會上傳。</footer>
+</div>
+<script>
+// ===== 唱名唱回去:音高追蹤、切音、相對音高評分(純函式,可在 node 測試)=====
+const SB = (function () {
+  const FMIN = 60, FMAX = 1000;
+  function frameRms(x, s, n) { let a = 0; for (let i = s; i < s + n; i++) a += x[i] * x[i]; return Math.sqrt(a / n); }
+  // McLeod NSDF
+  function pitchFrame(x, s, n, sr) {
+    const maxLag = Math.min(Math.floor(sr / FMIN), n - 2), minLag = Math.max(2, Math.floor(sr / FMAX));
+    const nsdf = new Float32Array(maxLag + 2);
+    // 去直流
+    let mean = 0; for (let i = 0; i < n; i++) mean += x[s + i]; mean /= n;
+    for (let lag = 0; lag <= maxLag; lag++) {
+      let acf = 0, m = 0;
+      for (let i = 0; i < n - lag; i++) { const a = x[s + i] - mean, b = x[s + i + lag] - mean; acf += a * b; m += a * a + b * b; }
+      nsdf[lag] = m > 0 ? 2 * acf / m : 0;
+    }
+    // 找所有正向峰,選第一個 >= 0.9*最高峰的
+    const peaks = []; let pos = false;
+    for (let lag = 1; lag < maxLag; lag++) {
+      if (nsdf[lag - 1] < 0 && nsdf[lag] >= 0) pos = true;
+      if (pos && nsdf[lag] > nsdf[lag - 1] && nsdf[lag] >= nsdf[lag + 1] && lag >= minLag) peaks.push(lag);
+      if (nsdf[lag] < 0) pos = false;
+    }
+    if (!peaks.length) return null;
+    let best = 0; peaks.forEach(l => { if (nsdf[l] > best) best = nsdf[l]; });
+    const pk = peaks.find(l => nsdf[l] >= 0.88 * best);
+    const a = nsdf[pk - 1], b = nsdf[pk], c = nsdf[pk + 1];
+    const d = (a - 2 * b + c); const sh = d !== 0 ? 0.5 * (a - c) / d : 0;
+    const lag = pk + sh;
+    return { f: sr / lag, clarity: best };
+  }
+  const toMidi = f => 69 + 12 * Math.log2(f / 440);
+  function median(a) { const b = a.slice().sort((x, y) => x - y); const m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; }
+  function track(x, sr) {
+    const n = 2048 * (sr > 30000 ? Math.round(sr / 44100) : 1), hop = Math.round(sr * 0.01);
+    const fr = [];
+    for (let s = 0; s + n <= x.length; s += hop) {
+      const rms = frameRms(x, s, n); const p = rms > 0.0002 ? pitchFrame(x, s, n, sr) : null;
+      fr.push({ t: (s + n / 2) / sr, rms, m: p ? toMidi(p.f) : NaN, cl: p ? p.clarity : 0 });
+    }
+    const rs = fr.map(f => f.rms).sort((a, b) => a - b); const p90 = rs[Math.floor(rs.length * 0.9)] || 0;
+    // 底噪:最安靜 20% 幀的中位數;門檻跟著底噪與唱的音量走,輕聲的低音也收得到
+    const nf = rs[Math.floor(rs.length * 0.1)] || 0;
+    const gate = Math.max(0.0003, 3 * nf);
+    fr.forEach(f => { f.v = f.rms >= gate && isFinite(f.m) && f.cl >= (f.rms < 0.003 ? 0.9 : f.rms < 0.01 ? 0.8 : 0.7); });
+    return { fr, gate, hopS: hop / sr };
+  }
+  // 切音:回傳 [{t0,t1,m,dur}]
+  function segment(tr) {
+    const fr = tr.fr; const segs = []; let cur = null, unv = 0, jump = 0, dip = 0;
+    const closeCur = () => { if (cur && cur.ms.length) segs.push(cur); cur = null; unv = 0; jump = 0; dip = 0; };
+    for (let i = 0; i < fr.length; i++) {
+      const f = fr[i];
+      if (!f.v) { if (cur) { unv++; if (unv >= 7) closeCur(); } continue; }
+      if (!cur) { cur = { t0: f.t, t1: f.t, ms: [f.m], rs: [f.rms], ts: [f.t], max: f.rms }; unv = 0; continue; }
+      const recent = cur.ms.slice(-9); const ref = median(recent);
+      const wasGap = unv > 0; unv = 0;
+      // 八度錯誤修正:偵測落在 ref±12 附近就折回
+      let m = f.m; const od = m - ref; if (Math.abs(Math.abs(od) - 12) < 0.7 && cur.ms.length > 3) m = m - 12 * Math.round(od / 12);
+      let split = false;
+      if (Math.abs(m - ref) > 0.75) { jump++; if (jump >= 4) split = true; } else jump = 0;
+      // 能量凹陷後回升 -> 同音重複(偏向多切;多切的短音在評分時會被略過,少切才會漏音)
+      if (f.rms < 0.62 * cur.max) dip++; else { if (dip >= 2 && f.rms > 0.78 * cur.max) split = true; if (dip < 2) dip = 0; }
+      if (wasGap && dip >= 2) split = true;
+      if (split) {
+        const keep = jump >= 4 ? cur.ms.length - 0 : cur.ms.length;
+        // 把最近 jump 個過渡 frame 從舊音移除
+        if (jump >= 4) { const k = 3; cur.ms.splice(-k); cur.rs.splice(-k); cur.ts.splice(-k); }
+        closeCur(); cur = { t0: f.t, t1: f.t, ms: [m], rs: [f.rms], ts: [f.t], max: f.rms }; continue;
+      }
+      cur.ms.push(m); cur.rs.push(f.rms); cur.ts.push(f.t); cur.t1 = f.t; if (f.rms > cur.max) cur.max = f.rms; if (f.rms >= 0.78 * cur.max) dip = 0;
+    }
+    closeCur();
+    // 音高平台切分:同一段裡如果前後兩小段的平均音高差 >= 0.7 個半音(連著唱、沒有停頓的 1~2 半音音階,例如 fa 到 mi),就在變化最大處切開
+    const stepSplit = s => {
+      const L = s.ms.length, W = 8; if (L < 2 * W + 2) return [s];
+      const sm = s.ms.map((v, i) => median(s.ms.slice(Math.max(0, i - 2), i + 3)));
+      const mean = (a, b) => { let t = 0; for (let i = a; i < b; i++) t += sm[i]; return t / (b - a); };
+      let bi = -1, bd = 0;
+      for (let i = W; i <= L - W; i++) { const d = Math.abs(mean(i, i + W) - mean(i - W, i)); if (d > bd) { bd = d; bi = i; } }
+      if (bd < 0.7 || bi < 0) return [s];
+      const cut = (a, b) => ({ t0: s.ts[a], t1: s.ts[b - 1], ms: s.ms.slice(a, b), rs: s.rs.slice(a, b), ts: s.ts.slice(a, b), max: s.max });
+      return stepSplit(cut(0, bi)).concat(stepSplit(cut(bi, L)));
+    };
+    const fin = []; segs.forEach(s => stepSplit(s).forEach(p => fin.push(p)));
+    return fin.map(s => { const a = Math.floor(s.ms.length * 0.2), b = Math.max(a + 1, Math.ceil(s.ms.length * 0.85)); return { t0: s.t0, t1: s.t1, dur: s.t1 - s.t0 + 0.02, m: median(s.ms.slice(a, b)), n: s.ms.length, rs: s.rs, ts: s.ts, ms: s.ms }; });
+  }
+  function cleanSegs(segs, expectedN, exp) {
+    let s = segs.slice();
+    // 音與音之間極短(<=0.12s)、音高落在前後兩音之間的段是滑音,先拿掉,數量才算得準
+    for (let again = true; again;) { again = false; for (let i = 1; i + 1 < s.length; i++) { const w = s[i].dur <= 0.10 ? 1.5 : 0.5, lo = Math.min(s[i - 1].m, s[i + 1].m) - w, hi = Math.max(s[i - 1].m, s[i + 1].m) + w; if (s[i].dur <= 0.12 && s[i].m >= lo && s[i].m <= hi) { s.splice(i, 1); again = true; break; } } }
+    s = s.filter(x => x.dur >= 0.085);
+    // 只有在偵測到的音比題目多時,才把「音高很近、間隔很小」的相鄰段合併回去(多半是被誤切);
+    // 不多的話保留切點,這樣 sol sol / la la 這種同音重複不會被吃掉。
+    const mergeAt = k => { const l = s[k], x = s[k + 1]; const m = Object.assign({}, l); m.m = (l.m * l.n + x.m * x.n) / (l.n + x.n); m.n = l.n + x.n; m.t1 = x.t1; m.dur = m.t1 - m.t0 + 0.02; s.splice(k, 2, m); };
+    while (s.length > expectedN) {
+      // 先拿掉音與音之間很短的滑音段(音高落在前後兩音之間),再考慮併段
+      let bl = -1; for (let i = 1; i + 1 < s.length; i++) { const w = s[i].dur <= 0.10 ? 1.5 : 0.5, lo = Math.min(s[i - 1].m, s[i + 1].m) - w, hi = Math.max(s[i - 1].m, s[i + 1].m) + w; if (s[i].dur <= 0.16 && s[i].m >= lo && s[i].m <= hi && (bl < 0 || s[i].dur < s[bl].dur)) bl = i; }
+      if (bl >= 0) { s.splice(bl, 1); continue; }
+      let k = -1, bg = 1e9;
+      for (let i = 0; i + 1 < s.length; i++) { const d = Math.abs(s[i].m - s[i + 1].m), g = s[i + 1].t0 - s[i].t1; if (d < 0.25 && g < 0.06 && g < bg) { bg = g; k = i; } }
+      if (k < 0) break; mergeAt(k);
+    }
+    // 偵測到的比題目少:在音高平台變化(>= 0.4 個半音,例如平緩的 fa 到 mi)最明顯處切開,一次一刀,直到數量夠或沒有候選。
+    const summ = (p) => { const a = Math.floor(p.ms.length * 0.2), b = Math.max(a + 1, Math.ceil(p.ms.length * 0.85)); return { t0: p.ts[0], t1: p.ts[p.ts.length - 1], dur: p.ts[p.ts.length - 1] - p.ts[0] + 0.02, m: median(p.ms.slice(a, b)), n: p.ms.length, rs: p.rs, ts: p.ts, ms: p.ms }; };
+    const bestStep = (x) => {
+      const L = x.ms.length, W = 12; if (!x.ts || L < 2 * W) return null;
+      const pre = [0]; x.ms.forEach((v, i) => pre.push(pre[i] + v));
+      const mean = (a, b) => (pre[b] - pre[a]) / (b - a);
+      let bi = -1, bd = 0; for (let i = W; i <= L - W; i++) { const d = Math.abs(mean(i, i + W) - mean(i - W, i)); if (d > bd) { bd = d; bi = i; } }
+      return bi < 0 ? null : { bi, bd };
+    };
+    let guard0 = 0;
+    while (s.length < expectedN && guard0++ < 6) {
+      let bk = -1, bb = null; s.forEach((x, k) => { const r = bestStep(x); if (r && r.bd >= 0.4 && r.bi >= 15 && x.ms.length - r.bi >= 15 && (!bb || x.dur > s[bk].dur + 0.15 || (Math.abs(x.dur - s[bk].dur) <= 0.15 && r.bd > bb.bd))) { bb = r; bk = k; } });
+      if (!bb) break;
+      const x = s[bk], i = bb.bi, cut = (a, b) => summ({ ms: x.ms.slice(a, b), rs: x.rs.slice(a, b), ts: x.ts.slice(a, b) });
+      s.splice(bk, 1, cut(0, i), cut(i, x.ms.length));
+    }
+    // 偵測到的比題目少,而且題目本來就有「連續同音」:把特別長的段從能量最低處(沒有明顯凹陷就從中間)切開。
+    // 只切題目裡有相鄰同音的數量那麼多次,而且只切明顯比一般音長的段,避免把長音當成兩個音。
+    if (exp && s.length < expectedN) {
+      let rep = 0; for (let i = 1; i < exp.length; i++) if (exp[i] === exp[i - 1]) rep++;
+      let guard = 0;
+      while (s.length < expectedN && rep > 0 && guard++ < 4) {
+        let k = -1; s.forEach((x, i) => { if (x.ms && (k < 0 || x.dur > s[k].dur)) k = i; });
+        if (k < 0) break;
+        const x = s[k], others = s.filter((_, i) => i !== k).map(o => o.dur), typ = others.length ? Math.max(0.3, Math.min(0.9, median(others))) : 0.5;
+        if (x.dur < 1.35 * typ || x.dur < 0.7) break;
+        const L = x.ms.length, want = Math.min(rep + 1, expectedN - s.length + 1, Math.max(2, Math.round(x.dur / typ)));
+        const sm = x.rs.map((v, i) => { let t = 0, n = 0; for (let j = Math.max(0, i - 2); j <= Math.min(L - 1, i + 2); j++) { t += x.rs[j]; n++; } return t / n; });
+        const cands = []; for (let i = Math.floor(L * 0.15); i < Math.ceil(L * 0.85); i++) if (sm[i] <= sm[i - 1] && sm[i] <= sm[i + 1]) cands.push(i);
+        cands.sort((p, q) => sm[p] - sm[q]); const cuts = [];
+        cands.forEach(i => { if (cuts.length < want - 1 && cuts.every(j => Math.abs(j - i) >= 0.2 / 0.01)) cuts.push(i); });
+        for (let q = 1; cuts.length < want - 1 && q < want; q++) { const i = Math.round(L * q / want); if (cuts.every(j => Math.abs(j - i) >= 8)) cuts.push(i); }
+        cuts.sort((p, q) => p - q); const edges = [0].concat(cuts, [L]), pieces = [];
+        for (let q = 0; q + 1 < edges.length; q++) { const p = { ms: x.ms.slice(edges[q], edges[q + 1]), rs: x.rs.slice(edges[q], edges[q + 1]), ts: x.ts.slice(edges[q], edges[q + 1]) }; if (p.ms.length) pieces.push(summ(p)); }
+        if (pieces.length < 2) break;
+        s.splice(k, 1, ...pieces); rep -= pieces.length - 1;
+      }
+    }
+    while (s.length > expectedN) { let k = 0; s.forEach((x, i) => { if (x.dur < s[k].dur) k = i; }); if (s[k].dur >= 0.3) break; s.splice(k, 1); }
+    return s;
+  }
+  const fold12 = x => x - 12 * Math.round(x / 12);
+  // 以某個「do」(impliedDo)為基準評每個音;exp = 預期半音(相對 do 或相對第一音皆可,只要與 base 一致)
+  function evalBase(ps, exp, base, tol) {
+    const N = exp.length, errs = [];
+    for (let i = 0; i < N; i++) errs.push(i < ps.length ? fold12(ps[i] - base - exp[i]) : NaN);
+    let sxx = 0, sxy = 0; errs.forEach((e, i) => { if (isFinite(e) && i > 0) { sxx += i * i; sxy += i * e; } });
+    let slope = sxx ? sxy / sxx : 0; const lim = 1.0 / Math.max(1, N - 1); slope = Math.max(-lim, Math.min(lim, slope));
+    const notes = []; let ok = 0, tot = 0;
+    for (let i = 0; i < N; i++) {
+      const e = errs[i], e2 = isFinite(e) ? e - slope * i : NaN, good = isFinite(e2) && (Math.abs(e) <= tol || Math.abs(e2) <= tol);
+      if (good) ok++; if (isFinite(e)) tot += Math.min(Math.abs(e), Math.abs(e2));
+      notes.push({ i, ok: good, err: e, errAdj: e2, midi: i < ps.length ? ps[i] : NaN, octave: i < ps.length ? Math.round((ps[i] - base - exp[i]) / 12) : 0, missing: i >= ps.length });
+    }
+    return { notes, ok, tot, slope };
+  }
+  // 動態規劃對齊:把偵測到的音(可能多切、少切、前面混入參考音)對到題目的每個音
+  function align(ps, exp, base, tol, sk) {
+    const N = exp.length, M = ps.length, SKS = 0.6, SKN = 1.4; const skc = j => (sk && sk[j] != null) ? sk[j] : SKS;
+    const mc = (i, j) => { const e = Math.abs(fold12(ps[j] - base - exp[i])); return Math.min(e, 1.2) + (e <= tol ? 0 : 0.5); };
+    const dp = [], bk = [];
+    for (let i = 0; i <= N; i++) { dp.push(new Array(M + 1).fill(Infinity)); bk.push(new Array(M + 1).fill(0)); }
+    dp[0][0] = 0;
+    for (let j = 1; j <= M; j++) { dp[0][j] = dp[0][j - 1] + skc(j - 1); bk[0][j] = 2; }
+    for (let i = 1; i <= N; i++) {
+      dp[i][0] = dp[i - 1][0] + SKN; bk[i][0] = 1;
+      for (let j = 1; j <= M; j++) {
+        let b = dp[i - 1][j - 1] + mc(i - 1, j - 1), t = 0;
+        const c1 = dp[i - 1][j] + SKN; if (c1 < b) { b = c1; t = 1; }
+        const c2 = dp[i][j - 1] + skc(j - 1); if (c2 < b) { b = c2; t = 2; }
+        dp[i][j] = b; bk[i][j] = t;
+      }
+    }
+    const asg = new Array(N).fill(-1); let i = N, j = M;
+    while (i > 0 || j > 0) { const t = bk[i][j]; if (i > 0 && j > 0 && t === 0) { asg[i - 1] = j - 1; i--; j--; } else if (i > 0 && (t === 1 || j === 0)) i--; else j--; }
+    return { cost: dp[N][M], asg };
+  }
+  function evalAsg(ps, exp, base, asg, tol) {
+    const N = exp.length, errs = asg.map((j, i) => j >= 0 ? fold12(ps[j] - base - exp[i]) : NaN);
+    let sxx = 0, sxy = 0; errs.forEach((e, i) => { if (isFinite(e) && i > 0) { sxx += i * i; sxy += i * e; } });
+    let slope = sxx ? sxy / sxx : 0; const lim = 1.0 / Math.max(1, N - 1); slope = Math.max(-lim, Math.min(lim, slope));
+    const notes = []; let ok = 0;
+    for (let i = 0; i < N; i++) {
+      const e = errs[i], e2 = isFinite(e) ? e - slope * i : NaN, good = isFinite(e2) && (Math.abs(e) <= tol || Math.abs(e2) <= tol);
+      if (good) ok++;
+      notes.push({ i, ok: good, err: e, errAdj: e2, seg: asg[i], midi: asg[i] >= 0 ? ps[asg[i]] : NaN, octave: asg[i] >= 0 ? Math.round((ps[asg[i]] - base - exp[i]) / 12) : 0, missing: asg[i] < 0 });
+    }
+    return { notes, ok, slope };
+  }
+  function grade(segs, exp, tol) {
+    tol = tol || 0.5; const N = exp.length, ps = segs.map(s => s.m);
+    // 很短、音高落在前後兩音之間的段多半是音與音之間的滑音,略過它的成本比較低
+    const sk = segs.map((s, j) => { if (s.dur > 0.16 || j === 0 || j === segs.length - 1) return null; const lo = Math.min(segs[j - 1].m, segs[j + 1].m) - 0.5, hi = Math.max(segs[j - 1].m, segs[j + 1].m) + 0.5; return (s.m >= lo && s.m <= hi) ? 0.15 : null; });
+    const res = { n: segs.length, N, notes: [], allOk: false, slope: 0, count: segs.length, extra: 0, base: NaN, firstBase: false };
+    if (!segs.length) return res;
+    // 候選 do:每個偵測音 × 每個題目音;以最小對齊成本選,平手時偏好「第一個音當基準」
+    let best = null;
+    const tried = {};
+    for (let j = 0; j < ps.length; j++) for (let i = 0; i < N; i++) {
+      const base = ps[j] - exp[i]; const key = Math.round(fold12(base) * 20); if (tried[key]) continue; tried[key] = 1;
+      const a = align(ps, exp, base, tol, sk); const first = (j === 0 && i === 0);
+      const score = a.cost - (first ? 0.15 : 0);
+      if (!best || score < best.score) best = { score, base, a, first };
+    }
+    const ev = evalAsg(ps, exp, best.base, best.a.asg, tol);
+    // 有些情況第一個音當基準本身就全對,優先採用
+    const a0 = align(ps, exp, ps[0] - exp[0], tol, sk), ev0 = evalAsg(ps, exp, ps[0] - exp[0], a0.asg, tol);
+    const use = (ev0.ok >= ev.ok) ? { ev: ev0, base: ps[0] - exp[0], asg: a0.asg } : { ev, base: best.base, asg: best.a.asg };
+    res.notes = use.ev.notes; res.slope = use.ev.slope; res.base = use.base; res.firstBase = (use.base === ps[0] - exp[0]);
+    const used = use.asg.filter(x => x >= 0).length; res.extra = Math.max(0, segs.length - used);
+    res.allOk = use.ev.ok === N; return res;
+  }
+  // 參考音遮蔽:錄音裡真的聽到一段穩定、與參考音同音高的長音(從參考音開頭附近開始),才把該時段標成無聲。
+  // 若參考音其實沒播出來(靜音鍵、瀏覽器阻擋),學生緊接著唱的音不會被誤刪。
+  // tone = { m: 參考音 MIDI, t0/t1: 事件推得的播出區間(秒) }。回傳實際遮蔽區間或 null。
+  function toneMask(tr, tone) {
+    if (!tone || !isFinite(tone.m)) return null;
+    const t0 = Math.max(0, tone.t0 || 0), t1 = Math.max(t0, tone.t1 || 0);
+    if (t1 - t0 < 0.3) return null;
+    let run = 0, start = -1, best = 0, bS = -1, bE = -1, dev = 0;
+    tr.fr.forEach(f => {
+      if (f.t < t0 - 0.05 || f.t > t1 + 0.6) return;
+      if (f.v && Math.abs(f.m - tone.m) <= 1) { if (!run) start = f.t; run += tr.hopS; dev = 0; }
+      else { dev += tr.hopS; if (dev > 0.06) { if (run > best) { best = run; bS = start; bE = f.t; } run = 0; } }
+    });
+    if (run > best) { best = run; bS = start; bE = t1 + 0.6; }
+    if (best < 0.55 || bS < 0 || bS > t0 + 0.6) return null;
+    return { t0: Math.min(t0, bS), t1: Math.min(Math.max(t1, bE + 0.15), t0 + 2.4) };
+  }
+  function analyze(x, sr, exp, opt) {
+    const tr = track(x, sr);
+    const mask = opt && opt.tone ? toneMask(tr, opt.tone) : null;
+    if (mask) tr.fr.forEach(f => { if (f.t >= mask.t0 && f.t <= mask.t1) f.v = false; });
+    const raw = segment(tr); const segs = cleanSegs(raw, exp.length, exp);
+    return { tr, raw, segs, g: grade(segs, exp), mask };
+  }
+  // 錄音中即時用:最近一幀是否有聲
+  return { track, segment, cleanSegs, grade, analyze, toMidi, fold12, median };
+})();
+
+
+</script>
+<script>
+const $ = id => document.getElementById(id);
+const NAMES = ['C','Db','D','Eb','E'];
+const SYL = { 0:'do', 2:'re', 4:'mi', 5:'fa', 7:'sol', 9:'la', 11:'ti', 12:'do' };
+const PHRASES = [
+  { id:'p1', o:[0,4,7,0,7,4,0] },
+  { id:'p2', o:[0,2,4,5,7] },
+  { id:'p3', o:[0,2,4,2,0] },
+  { id:'p4', o:[0,7,4,7,0] },
+  { id:'p5', o:[0,2,4,5,7,9,11,12] },
+  { id:'p6', o:[4,2,0,2,4,4,4] },
+  { id:'p7', o:[0,0,7,7,9,9,7] },
+  { id:'p8', o:[7,5,4,2,0] },
+  { id:'p9', o:[0,4,7,12,7,4,0] }
+];
+const sylOf = o => SYL[o] || '?';
+// ---- 設定(整次練習記住)----
+let cfg = { voice: null, ref: null };
+try { const s = JSON.parse(sessionStorage.getItem('sb-cfg') || '{}'); if (s.voice) cfg.voice = s.voice; if (s.ref) cfg.ref = s.ref; } catch (e) {}
+function saveCfg() { try { sessionStorage.setItem('sb-cfg', JSON.stringify(cfg)); } catch (e) {} }
+function renderCfg() {
+  document.querySelectorAll('[data-voice]').forEach(b => b.classList.toggle('sel', b.dataset.voice === cfg.voice));
+  document.querySelectorAll('[data-ref]').forEach(b => b.classList.toggle('sel', b.dataset.ref === cfg.ref));
+  $('q2wrap').hidden = !cfg.voice;
+  const ready = !!(cfg.voice && cfg.ref);
+  $('practice').hidden = !ready;
+  $('cfgsum').hidden = !ready;
+  $('setupcard').hidden = ready;
+  if (ready) $('cfgsum').firstElementChild.textContent = '設定:' + (cfg.voice === 'male' ? '男聲' : '女聲') + ' · ' + ({ none:'不播參考音', do:'先播 do', start:'先播這題的起音' }[cfg.ref]);
+}
+document.querySelectorAll('[data-voice]').forEach(b => b.onclick = () => { cfg.voice = b.dataset.voice; saveCfg(); renderCfg(); });
+document.querySelectorAll('[data-ref]').forEach(b => b.onclick = () => { cfg.ref = b.dataset.ref; saveCfg(); renderCfg(); if (!$('practice').hidden && !cur) newQ(); });
+$('chg').onclick = () => { cfg.voice = null; cfg.ref = null; saveCfg(); renderCfg(); };
+// ---- 聲音 ----
+let ac = null;
+function audioCtx() {
+  if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+  if (ac.state !== 'running') { try { const p = ac.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+  return ac;
+}
+function unlockAudio() {
+  return new Promise(res => {
+    let c; try { c = audioCtx(); } catch (e) { res(false); return; }
+    try { const b = c.createBuffer(1, 1, 22050), s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(0); } catch (e) {}
+    if (c.state === 'running') { res(true); return; }
+    let done = false; const fin = () => { if (!done) { done = true; res(c.state === 'running'); } };
+    try { const p = c.resume(); if (p && p.then) p.then(fin, fin); } catch (e) {}
+    setTimeout(fin, 700);
+  });
+}
+function tone(c, freq, t, dur, amp) {
+  const g = c.createGain();
+  g.gain.setValueAtTime(1e-4, t); g.gain.exponentialRampToValueAtTime(amp, t + 0.02);
+  g.gain.setTargetAtTime(amp * 0.7, t + 0.02, Math.max(dur / 3, 0.05));
+  g.gain.setTargetAtTime(1e-4, t + Math.max(dur - 0.08, 0.03), 0.03);
+  g.connect(c.destination);
+  [[1, 1], [2, 0.35], [3, 0.12]].forEach(([m, a]) => { const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = freq * m; const og = c.createGain(); og.gain.value = a / 1.5; o.connect(og); og.connect(g); o.start(t); o.stop(t + dur + 0.15); });
+}
+const mf = m => 440 * Math.pow(2, (m - 69) / 12);
+// ---- 參考音/示範音(用 <audio> 播生成的 wav:iPhone 靜音鍵不擋媒體音;且在開麥克風「之前」播,避免 iOS 把輸出切到聽筒)----
+const TONE_MAIN = 1.2;
+let refPlayer = null;
+function stopRef() { if (!refPlayer) return; try { refPlayer.el.pause(); } catch (e) {} try { if (refPlayer.el.src) URL.revokeObjectURL(refPlayer.el.src); } catch (e) {} refPlayer = null; }
+function seqWavUrl(notes) { // notes: [{midi, t, d}] → 單聲道 22050Hz wav 的 blob URL
+  const sr = 22050; let end = 0; notes.forEach(n => { end = Math.max(end, n.t + n.d + 0.25); });
+  const n = Math.round(sr * end), buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf), tmp = new Float32Array(n);
+  notes.forEach(nt => {
+    const f0 = mf(nt.midi), off = Math.round(nt.t * sr), N = Math.min(Math.round(nt.d * sr), n - off), dur = nt.d, rel = Math.max(dur - 0.08, 0.03);
+    for (let i = 0; i < N; i++) {
+      const t = i / sr; let env;
+      if (t < 0.02) env = t / 0.02;
+      else if (t < rel) env = 0.7 + 0.3 * Math.exp(-(t - 0.02) / Math.max(dur / 3, 0.05));
+      else env = (0.7 + 0.3 * Math.exp(-Math.max(rel - 0.02, 0) / Math.max(dur / 3, 0.05))) * Math.exp(-(t - rel) / 0.03);
+      tmp[off + i] += (Math.sin(2 * Math.PI * f0 * t) + 0.35 * Math.sin(4 * Math.PI * f0 * t) + 0.12 * Math.sin(6 * Math.PI * f0 * t)) / 1.5 * env;
+    }
+  });
+  let peak = 0; for (let i = 0; i < n; i++) { const a = Math.abs(tmp[i]); if (a > peak) peak = a; }
+  const g = 0.85 / (peak || 1);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, tmp[i] * g)) * 32767, true);
+  return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+}
+function playRef(midi) { // 回傳 Promise<{el,ok,start,end}|null>;start/end 為 performance.now 時間
+  return new Promise(res => {
+    let fin = false; const done = r => { if (!fin) { fin = true; res(r); } };
+    const rec = { el: new Audio(), ok: false, start: 0, end: 0 };
+    stopRef(); refPlayer = rec;
+    const el = rec.el; el.preload = 'auto';
+    el.addEventListener('playing', () => { if (!rec.ok) { rec.ok = true; rec.start = performance.now(); rec.end = rec.start + 1400; done(rec); } });
+    el.addEventListener('ended', () => { rec.end = performance.now(); });
+    el.addEventListener('error', () => done(null));
+    el.src = seqWavUrl([{ midi, t: 0, d: TONE_MAIN }]);
+    try { const p = el.play(); if (p && p.catch) p.catch(() => { try { el.pause(); } catch (e) {} done(null); }); } catch (e) { done(null); }
+    setTimeout(() => { if (!rec.ok) { try { el.pause(); } catch (e) {} done(null); } }, 1800);
+  });
+}
+// ---- 題目 ----
+let bag = [], cur = null, keyIdx = 0, doMidi = 60, rec = null, busy = false;
+function nextPhrase() { if (!bag.length) bag = PHRASES.slice().sort(() => Math.random() - 0.5); return bag.pop(); }
+function pickDo() { keyIdx = Math.floor(Math.random() * 5); const base = cfg.voice === 'male' ? 48 : 60; doMidi = base + [0, 1, 2, 3, 4][keyIdx]; }
+function newQ() {
+  cur = nextPhrase(); pickDo(); stopRec(true);
+  const sy = $('sylrow'); sy.innerHTML = '';
+  cur.o.forEach((o, i) => { const d = document.createElement('div'); d.className = 'syl'; d.textContent = sylOf(o); d.id = 'sy' + i; sy.appendChild(d); });
+  $('result').hidden = true; $('chart').hidden = true; $('again').hidden = true; $('nextq').hidden = true; $('demo').hidden = true; $('stopbtn').hidden = true; $('micmsg').hidden = true;
+  $('go').hidden = false; $('go').disabled = false; setStatus('準備好了就按下面的大按鈕,然後把上面的唱名唱出來。');
+}
+function setStatus(t) { $('status').textContent = t; }
+// ---- 錄音 ----
+function stopRec(silent) {
+  if (!rec) return; const r = rec; rec = null;
+  stopRef();
+  try { r.node.disconnect(); r.src.disconnect(); } catch (e) {}
+  try { r.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
+  r.timers.forEach(clearTimeout);
+  try { $('status').classList.remove('cue'); } catch (e) {}
+  if (!silent) finish(r);
+}
+function micFail(e) {
+  const line = /Line\//i.test(navigator.userAgent);
+  let m = '沒有取得麥克風。';
+  if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) m = '麥克風被擋住了。請在瀏覽器的提示按「允許」;或到手機設定 > 瀏覽器 > 麥克風,允許這個網站。';
+  else if (e && e.name === 'NotFoundError') m = '找不到麥克風。請確認裝置有麥克風,耳機有接好。';
+  else if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) m = '這個瀏覽器不能使用麥克風。';
+  if (line || (!navigator.mediaDevices)) m += ' 若你是在 LINE 裡開的,請按右上角「⋯」,選「用瀏覽器開啟」(或「Open in Safari/Chrome」),再按一次開始。';
+  $('micmsg').textContent = m; $('micmsg').hidden = false; $('go').disabled = false; $('go').hidden = false; $('stopbtn').hidden = true; busy = false;
+  setStatus('沒辦法錄音。看下面的說明,處理好再按一次開始。');
+}
+async function getMic() {
+  const md = navigator.mediaDevices; if (!md || !md.getUserMedia) throw { name: 'NoMD' };
+  try { return await md.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
+  catch (e) { if (e && e.name === 'OverconstrainedError') return await md.getUserMedia({ audio: true }); throw e; }
+}
+$('go').onclick = async () => {
+  if (busy || !cur) return; busy = true; $('go').disabled = true; $('micmsg').hidden = true; $('result').hidden = true; $('chart').hidden = true;
+  document.querySelectorAll('.syl').forEach(d => d.className = 'syl');
+  const tClk = performance.now();
+  // 1) 參考音:先於麥克風用 <audio> 播出(靜音鍵不擋;也不會被 iOS 聽筒模式吃掉)
+  let refM = 0, refP = null;
+  if (cfg.ref !== 'none') {
+    refM = doMidi + (cfg.ref === 'start' ? cur.o[0] : 0);
+    setStatus(cfg.ref === 'start' ? '聽這題的起音…聽完看到「請唱!」再開始(沒聽到?調大媒體音量、關掉靜音鍵)' : '聽 do…聽完看到「請唱!」再開始(沒聽到?調大媒體音量、關掉靜音鍵)');
+    refP = playRef(refM);
+  } else setStatus('請允許麥克風(第一次會跳出詢問)…');
+  await unlockAudio();
+  let stream; try { stream = await getMic(); } catch (e) { stopRef(); micFail(e); return; }
+  const c = audioCtx();
+  const src = c.createMediaStreamSource(stream), node = c.createScriptProcessor(4096, 1, 1);
+  const chunks = []; let recOn = false, started = false, lastVoice = 0, peak = 0, thr = 0.02, firstCb = 0, noiseMin = 1, noiseN = 0;
+  const gain = c.createGain(); gain.gain.value = 0;
+  node.onaudioprocess = ev => {
+    const x = ev.inputBuffer.getChannelData(0); const now = performance.now();
+    if (!firstCb) firstCb = now;
+    chunks.push(new Float32Array(x));
+    if (!recOn) return;
+    let a = 0; for (let i = 0; i < x.length; i++) a += x[i] * x[i]; const rms = Math.sqrt(a / x.length);
+    $('meter').style.width = Math.min(100, rms * 600) + '%';
+    if (noiseN < 4) { noiseMin = Math.min(noiseMin, rms); noiseN++; thr = Math.min(0.04, Math.max(0.0015, 3 * noiseMin)); return; }
+    if (rms > peak) peak = rms; else peak *= 0.995;
+    if (rms > thr) { lastVoice = now; if (!started) { started = true; $('status').classList.remove('cue'); setStatus('在聽你唱…唱完會自己停,也可以按「唱完了」。'); } }
+    else if (started && now - lastVoice > 1800 && rms < Math.max(thr, 0.15 * peak)) stopRec(false);
+  };
+  src.connect(node); node.connect(gain); gain.connect(c.destination);
+  rec = { stream, src, node, chunks, sr: c.sampleRate, timers: [], refT: null, refDbg: null, perfToRec: null, info: { settings: (stream.getAudioTracks()[0] && stream.getAudioTracks()[0].getSettings) ? stream.getAudioTracks()[0].getSettings() : {}, ctxState: c.state, refMode: cfg.ref } };
+  // 2) 等第一個錄音 callback,之後才能把播放事件的時間換算成錄音時間
+  const tCb = performance.now();
+  await new Promise(r2 => { const iv = setInterval(() => { if (firstCb || performance.now() - tCb > 2000) { clearInterval(iv); r2(); } }, 25); });
+  if (!firstCb) firstCb = performance.now() - 4096 / c.sampleRate * 1000;
+  rec.perfToRec = p => (4096 + (p - firstCb) * c.sampleRate / 1000) / c.sampleRate;
+  // 3) 依參考音實際播出狀況,決定「請唱!」時機與錄音中的遮蔽區間
+  let goAt = firstCb + 350;
+  if (refP) {
+    let r = await refP;
+    if (r && firstCb > r.end + 30) { const rB = await playRef(refM); if (rB) r = rB; } // 第一次允許麥克風而錯過時,補播一次
+    if (r) {
+      rec.refDbg = { ok: true, lag: Math.round(r.start - tClk) };
+      rec.refT = { m: refM, start: r.start, end: () => Math.max(r.end, r.start + 1300) };
+      goAt = Math.max(goAt, r.end + 250);
+    } else {
+      rec.refDbg = { ok: false };
+      setStatus('參考音播不出來(請檢查媒體音量與靜音鍵)。沒關係,直接唱!');
+    }
+  }
+  const goIn = Math.max(0, goAt - performance.now());
+  rec.timers.push(setTimeout(() => {
+    if (!rec) return; recOn = true; $('status').classList.add('cue'); setStatus('請唱!看著上面的唱名唱出來。'); $('stopbtn').hidden = false; $('go').hidden = true; $('meterwrap').hidden = false;
+  }, goIn));
+  rec.timers.push(setTimeout(() => { if (rec && !started) { stopRec(false); } }, goIn + 12000));
+  rec.timers.push(setTimeout(() => { if (rec) stopRec(false); }, goIn + 25000));
+  window.__recOn = () => recOn;
+};
+$('stopbtn').onclick = () => stopRec(false);
+// ---- 評分與顯示 ----
+const f1 = x => (Math.round(x * 10) / 10).toFixed(1);
+function finish(r) {
+  busy = false; $('stopbtn').hidden = true; $('meterwrap').hidden = true; $('meter').style.width = '0'; $('status').classList.remove('cue');
+  // 分析整段錄音(不再固定砍掉開頭);參考音只有在錄音中真的出現時才被遮蔽
+  let n2 = 0; r.chunks.forEach(a => n2 += a.length); const x = new Float32Array(n2); let p = 0; r.chunks.forEach(a => { x.set(a, p); p += a.length; });
+  const exp = cur.o.map(o => o - cur.o[0]);
+  const tone = r.refT ? { m: r.refT.m, t0: r.perfToRec(r.refT.start), t1: r.perfToRec(r.refT.end()) + 0.25 } : null;
+  const A = SB.analyze(x, r.sr, exp, tone ? { tone } : undefined);
+  window.__last = { A, cfgNow: Object.assign({}, cfg), doMidi, cur, x, xAll: x, sr: r.sr, info: r.info, anaS: x.length / r.sr, refDbg: r.refDbg };
+  show(A, exp); buildDebug();
+}
+function show(A, exp) {
+  const g = A.g, N = exp.length, notes = g.notes; $('result').hidden = false;
+  notes.forEach((nn, i) => { const d = $('sy' + i); d.className = 'syl ' + (nn.missing ? 'skip' : nn.ok ? 'ok' : 'bad'); });
+  const okN = notes.filter(n => n.ok).length; const lines = [];
+  if (!A.segs.length) {
+    $('verdict').innerHTML = '<b>這次沒聽到唱的聲音。</b>靠近麥克風一點、再大聲一點,按「再唱一次」試試。';
+    $('refnote').textContent = ''; $('again').hidden = false; $('nextq').hidden = false; $('chart').hidden = true; setStatus('沒收到聲音,再來一次。'); return;
+  }
+  if (g.allOk) {
+    const praise = ['🎉 全對!音與音的距離都很準。', '🎉 太棒了,每個音都唱在對的位置!', '🎉 全部唱對了,耳朵和聲音配合得很好。'][Math.floor(Math.random() * 3)];
+    lines.push('<span class="tok"><b>' + praise + '</b></span>');
+    celebrate();
+  } else {
+    if (okN === N) lines.push('<b>你唱的每個音都在對的位置。</b>');
+    else lines.push('<b>這次對了 ' + okN + ' / ' + N + ' 個音。</b>' + (okN * 2 >= N ? '大部分已經抓到了,' : (okN > 0 ? '有抓到幾個了,' : '')) + '再唱一次會更好。');
+    const cueTip = window.__last.cfgNow.ref !== 'none' ? '聽完參考音、看到「請唱!」再開始唱。' : '';
+    if (okN === N) {} else if (A.segs.length <= N - 2) lines.push('我只聽到 ' + A.segs.length + ' 個音,應該唱 ' + N + ' 個。可能有些音太小聲沒收到(尤其是低音),靠近麥克風一點、整句用差不多的音量唱。' + cueTip)
+    else if (A.segs.length < N) lines.push('我只聽到 ' + A.segs.length + ' 個音,應該唱 ' + N + ' 個。每個唱名之間稍微分開、每個音唱穩一點。' + cueTip);
+    else if (g.extra > 0) lines.push('我聽到 ' + A.segs.length + ' 個音,多了 ' + g.extra + ' 個。每個音唱穩、不要滑來滑去。');
+    notes.filter(n => !n.ok && !n.missing && isFinite(n.err)).slice(0, 3).forEach(n => {
+      lines.push('第 ' + (n.i + 1) + ' 個音 ' + sylOf(cur.o[n.i]) + ':比正確的位置' + (n.err > 0 ? '高' : '低') + '了 ' + f1(Math.abs(n.errAdj)) + ' 個半音。');
+    });
+  }
+  if (g.allOk && g.extra > 0) lines.push('<span class="cap">(另外多聽到 ' + g.extra + ' 個雜音或短音,我先忽略了。)</span>');
+  if (notes.some(n => n.octave !== 0 && !n.missing && n.ok)) lines.push('<span class="cap">(有些音跳了八度,音名是對的,不算錯。)</span>');
+  $('verdict').innerHTML = lines.join('<br>');
+  // 參考音提醒(不影響對錯)
+  const r = window.__last.cfgNow.ref, p0 = g.base + cur.o[0] - cur.o[0] + exp[0];
+  let rn = '';
+  if (r !== 'none') {
+    const target = doMidi + (r === 'start' ? cur.o[0] : 0); const raw = p0 - target; const oct = Math.round(raw / 12); const rem = raw - 12 * oct;
+    const what = r === 'start' ? '你唱的第一個音 ' : '你的 do ';
+    const impl = r === 'start' ? raw : raw; // 起音與 do 皆以第一個音對比
+    const rr = r === 'do' ? (p0 - cur.o[0]) - doMidi : raw; const octD = Math.round(rr / 12); const remD = rr - 12 * octD;
+    if (Math.abs(remD) < 0.5) rn = what + '和示範一樣高' + (octD ? '(差 ' + Math.abs(octD) + ' 個八度,不影響)' : '') + '。';
+    else rn = what + '比示範' + (remD > 0 ? '高' : '低') + ' ' + f1(Math.abs(remD)) + ' 個半音' + (octD ? '(另差 ' + Math.abs(octD) + ' 個八度)' : '') + '。這只是提醒,不影響這一題對不對。';
+  }
+  $('refnote').textContent = rn;
+  $('again').hidden = false; $('nextq').hidden = false; $('demo').hidden = false;
+  setStatus(g.allOk ? '這題完成!' : '沒關係,再試一次,或看下一題。');
+  drawChart(A, exp);
+}
+function drawChart(A, exp) {
+  const cv = $('chart'); cv.hidden = false; const W = cv.width = Math.min(600, cv.parentElement.clientWidth - 8), H = cv.height = 150; const ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, W, H); const N = exp.length, base = A.g.base;
+  const lo = Math.min(...exp) - 2, hi = Math.max(...exp) + 2; const y = v => H - 12 - (v - lo) / (hi - lo) * (H - 24); const x = i => 24 + (i + 0.5) * (W - 36) / N;
+  ctx.strokeStyle = '#38505c'; ctx.lineWidth = 1; [0, 2, 4, 5, 7, 9, 11, 12].forEach(s => { if (s >= lo && s <= hi) { ctx.beginPath(); ctx.moveTo(24, y(s)); ctx.lineTo(W - 4, y(s)); ctx.stroke(); } });
+  ctx.fillStyle = '#8FA3A0'; ctx.font = '11px sans-serif'; ctx.fillText('正確', 2, 12);
+  exp.forEach((e, i) => { ctx.fillStyle = '#2FBFAA'; ctx.fillRect(x(i) - 15, y(e) - 3, 30, 6); });
+  A.g.notes.forEach((nn, i) => { if (nn.missing) return; const rel = exp[i] + nn.err; ctx.fillStyle = nn.ok ? '#33D17A' : '#E2685A'; ctx.beginPath(); ctx.arc(x(i), y(rel), 7, 0, 7); ctx.fill(); });
+}
+$('again').onclick = () => { $('result').hidden = true; $('chart').hidden = true; $('again').hidden = true; $('nextq').hidden = true; $('demo').hidden = true; document.querySelectorAll('.syl').forEach(d => d.className = 'syl'); $('go').hidden = false; $('go').disabled = false; setStatus('再按一次開始,把上面的唱名唱出來。'); };
+$('nextq').onclick = () => newQ();
+$('demo').onclick = () => {
+  const L = window.__last; // 以學員自己的 do 播(還沒唱過就用題目的 do)
+  const baseM = (L && L.A.segs.length) ? L.A.segs[0].m - cur.o[0] : doMidi;
+  const notes = []; let t = 0.05;
+  cur.o.forEach(o => { notes.push({ midi: baseM + o, t, d: 0.55 }); t += 0.65; });
+  stopRef(); const el = new Audio(); el.preload = 'auto'; el.src = seqWavUrl(notes); refPlayer = { el };
+  try { const p = el.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+};
+function celebrate() {
+  const box = document.createElement('div'); box.className = 'cele'; document.body.appendChild(box);
+  const cols = ['#33D17A', '#E8A33D', '#2FBFAA', '#fff'];
+  for (let i = 0; i < 26; i++) { const p = document.createElement('i'); p.className = 'cele-piece'; p.style.left = Math.random() * 100 + '%'; p.style.width = '8px'; p.style.height = '12px'; p.style.background = cols[i % 4]; p.style.animationDuration = (1.4 + Math.random()) + 's'; p.style.setProperty('--fall', (window.innerHeight + 30) + 'px'); box.appendChild(p); }
+  setTimeout(() => box.remove(), 2800);
+}
+renderCfg(); if (cfg.voice && cfg.ref) newQ();
+
+// ---- 除錯資訊(可截圖/複製/下載錄音)----
+function wavBlob(x, sr) {
+  const ds = 2, n = Math.floor(x.length / ds), out = new DataView(new ArrayBuffer(44 + n * 2)), sr2 = Math.round(sr / ds);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) out.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); out.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 1, true); out.setUint32(24, sr2, true); out.setUint32(28, sr2 * 2, true); out.setUint16(32, 2, true); out.setUint16(34, 16, true); w(36, 'data'); out.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) { let a = 0; for (let k = 0; k < ds; k++) a += x[i * ds + k] || 0; a /= ds; out.setInt16(44 + i * 2, Math.max(-1, Math.min(1, a)) * 32767, true); }
+  return new Blob([out.buffer], { type: 'audio/wav' });
+}
+let dbgData = '';
+function buildDebug() {
+  const L = window.__last; if (!L) return; const A = L.A, g = A.g, exp = L.cur.o.map(o => o - L.cur.o[0]); const f2 = v => isFinite(v) ? (Math.round(v * 100) / 100).toFixed(2) : '-';
+  const t = [];
+  t.push('裝置: ' + navigator.userAgent.replace(/\s+/g, ' ').slice(0, 120));
+  t.push('取樣率 ' + L.sr + ' Hz · 分析長度 ' + f2(L.anaS) + ' 秒 · 全錄 ' + f2(L.xAll.length / L.sr) + ' 秒 · 參考音 ' + L.cfgNow.ref + ' · ' + L.cfgNow.voice);
+  if (L.cfgNow.ref !== 'none') t.push('參考音: ' + (L.refDbg && L.refDbg.ok ? '已播出(點擊後 ' + L.refDbg.lag + 'ms 開始)' : '播不出來') + (A.mask ? ' · 遮蔽錄音 ' + f2(A.mask.t0) + '~' + f2(A.mask.t1) + ' 秒' : ' · 錄音中未發現參考音,未遮蔽'));
+  const st = L.info.settings || {}; t.push('麥克風設定 EC=' + st.echoCancellation + ' NS=' + st.noiseSuppression + ' AGC=' + st.autoGainControl + ' rate=' + st.sampleRate);
+  const vf = A.tr.fr.filter(a => a.v).length; t.push('音高幀 ' + A.tr.fr.length + ' 有聲 ' + vf + ' (' + Math.round(100 * vf / Math.max(1, A.tr.fr.length)) + '%) · 能量門檻 ' + f2(A.tr.gate * 1000) + '‰');
+  t.push('題目 ' + L.cur.o.map(sylOf).join(' ') + ' · 期待(相對第一音半音) ' + exp.join(' '));
+  t.push('偵測到 ' + A.segs.length + ' 個音(原始切出 ' + A.raw.length + ' 段);基準 do=' + f2(g.base) + ' MIDI' + (g.firstBase ? '(第一個音)' : '(以最吻合的音推算)') + ',漂移 ' + f2(g.slope) + '/音');
+  t.push('#  時間(s)   MIDI   對基準  音量‰  對應題目  誤差');
+  const asgOf = {}; g.notes.forEach(n => { if (n.seg >= 0) asgOf[n.seg] = n; });
+  A.segs.forEach((s, i) => { const n = asgOf[i]; t.push((i + 1) + '  ' + f2(s.t0) + '-' + f2(s.t1) + '  ' + f2(s.m) + '  ' + f2(s.m - g.base) + '  ' + f2(1000 * (s.rs && s.rs.length ? s.rs.reduce((a, b) => a + b, 0) / s.rs.length : NaN)) + '  ' + (n ? (n.i + 1) + ' ' + sylOf(L.cur.o[n.i]) : '(略過)') + '  ' + (n ? f2(n.err) + (n.ok ? ' ✓' : ' ✗') : '')); });
+  const tr = A.tr.fr.filter((a, i) => i % 5 === 0).map(a => a.v ? a.m.toFixed(1) : '.').join(' ');
+  t.push('音高軌跡(每 0.05 秒 MIDI,.=沒聲音): ' + tr);
+  dbgData = t.join('\n'); $('dbgtxt').textContent = dbgData; $('dbg').hidden = false;
+  if (L.xAll && L.xAll.length) { const u = URL.createObjectURL(wavBlob(L.xAll, L.sr)); $('dlwav').href = u; $('dlwav').download = 'sing-back-' + Date.now() + '.wav'; }
+}
+$('cpdbg').onclick = () => { try { navigator.clipboard.writeText(dbgData); $('cpdbg').textContent = '已複製'; } catch (e) { $('cpdbg').textContent = '請直接截圖'; } };
+
+</script>
+</body>
+</html>

@@ -105,6 +105,11 @@
     <h2>這一頁練什麼</h2>
     <div class="note">畫面給你一串唱名(例如 do mi sol do sol mi do),你把它唱出來。我們只聽你唱的「音高」,不辨識你唱的字。重點是音與音之間的距離對不對:以你唱的第一個音當作基準,後面每個音和它的距離要符合唱名。</div>
     <div class="note">所以你可以用自己舒服的高度唱,整句高一點或低一個八度都算對。每次唱完都會告訴你哪些音唱準了。沒有及格線,唱得好會慶祝,沒唱好也會告訴你哪裡可以再調整。</div>
+    <div class="note">怎麼唱:按「🎤 開始唱」,把唱名從左到右唱完,按「唱完了」。每個音大約唱半秒到一秒最穩。結果頁裡,綠點是唱準的音,紅點是偏了的音,旁邊標出高了或低了多少(單位是「半音」,0.5 以內算準)。「聽我唱的」回放自己的錄音,「聽示範」聽正確唱法,有唱錯的音時,「聽錯的音比較」會先播你唱的、再播示範,讓你對照。</div>
+    <div class="note">規則:每題七個音,唱名不出 do re mi fa sol la ti。以你唱的第一個音為基準,整句唱高唱低、或差一個八度,都算對。太小聲或太短的音會聽不到,當作沒唱;一口氣連著唱、音與音之間不滑過去,辨識最準。電腦版練習時麥克風會保持開著,離開本頁就關閉;聲音只在你的手機或電腦裡處理,不會上傳。</div>
+    <div class="note" lang="en" style="border-top:1px solid var(--line);padding-top:10px;margin-top:10px">EN · What this page trains: sight-singing with movable-do solfege. The screen shows a row of syllables, for example do mi sol do sol mi do, and you sing them out loud. Only your pitch is measured, never your words. What counts is the distance between notes: your first sung note becomes the reference, and every later note must land at the right interval from it. Singing the whole row higher, lower, or in another octave is all correct.</div>
+    <div class="note" lang="en">How to sing: tap「🎤 開始唱」(Start), sing the syllables left to right, then tap「唱完了」(Done). Holding each note for about half a second to one second works best. In the result, green dots are notes in tune and red dots are off, labeled with how high or low in semitones (within 0.5 counts as in tune).「聽我唱的」replays your recording,「聽示範」plays the model, and when a note is off,「聽錯的音比較」plays your note and then the model so you can compare.</div>
+    <div class="note" lang="en">Rules: seven notes per round, using only do re mi fa sol la ti. Notes sung too quietly or too short may not be picked up and count as not sung. Singing in one breath without sliding between notes gives the best detection. On desktop the mic stays on while you practice and turns off when you leave this page; audio is processed only on your phone or computer and is never uploaded.</div>
   </div>
 
   <div class="card" id="setupcard">
@@ -148,7 +153,7 @@
       <button type="button" class="btn" id="nextq" hidden>下一題</button>
     </div>
   </div>
-  <footer>測試版,只給測試使用。電腦版練習期間麥克風會保持開著,離開本頁就關閉。麥克風的聲音只在你的手機或電腦裡處理,不會上傳。</footer>
+  <footer>測試版 build 2026-12-01 16:37,只給測試使用。電腦版練習期間麥克風會保持開著,離開本頁就關閉。麥克風的聲音只在你的手機或電腦裡處理,不會上傳。</footer>
 </div>
 <script>
 // ===== 唱名唱回去:音高追蹤、切音、相對音高評分(純函式,可在 node 測試)=====
@@ -218,7 +223,7 @@ const SB = (function () {
       if (split) {
         const keep = jump >= 4 ? cur.ms.length - 0 : cur.ms.length;
         // 把最近 jump 個過渡 frame 從舊音移除
-        if (jump >= 4) { const k = 3; cur.ms.splice(-k); cur.rs.splice(-k); cur.ts.splice(-k); }
+        if (jump >= 4) { const k = Math.min(3, Math.max(0, cur.ms.length - 5)); if (k > 0) { cur.ms.splice(-k); cur.rs.splice(-k); cur.ts.splice(-k); } } // 極短段少修剪:舊段至少留 5 帧,連滑被切短的音(如 sol)才不會小到被清掉
         closeCur(); cur = { t0: f.t, t1: f.t, ms: [m], rs: [f.rms], ts: [f.t], max: f.rms }; continue;
       }
       cur.ms.push(m); cur.rs.push(f.rms); cur.ts.push(f.t); cur.t1 = f.t; if (f.rms > cur.max) cur.max = f.rms; if (f.rms >= 0.78 * cur.max) dip = 0;
@@ -309,7 +314,23 @@ const SB = (function () {
         s.splice(k, 1, ...pieces); rep -= pieces.length - 1;
       }
     }
-    while (s.length > expectedN) { let k = 0; s.forEach((x, i) => { if (x.dur < s[k].dur) k = i; }); if (s[k].dur >= 0.3) break; s.splice(k, 1); }
+    // 超收還是太多:優先丟「短且與任何目標音都不合」的碎段,再丟音量明顯偏低的段(多半是假起音),
+    // 都沒有才回到舊規則丟最短。短但音高合目標的段(連滑被切短的音,如 sol)不因短被丟。
+    const expSet = []; (exp || []).forEach(e => { if (expSet.indexOf(e) < 0) expSet.push(e); });
+    const fitErrs = arr => {
+      if (!expSet.length || !arr.length) return arr.map(() => 0);
+      let bestRef = 0, bestCost = Infinity;
+      arr.forEach(c => { expSet.forEach(e => { const ref = c.m - e; let cost = 0; arr.forEach(x => { let d = Infinity; expSet.forEach(ee => { d = Math.min(d, Math.abs(fold12(x.m - ref - ee))); }); cost += d; }); if (cost < bestCost) { bestCost = cost; bestRef = ref; } }); });
+      return arr.map(x => { let d = Infinity; expSet.forEach(ee => { d = Math.min(d, Math.abs(fold12(x.m - bestRef - ee))); }); return d; });
+    };
+    while (s.length > expectedN) {
+      const fe = fitErrs(s);
+      let k = -1;
+      s.forEach((x, i) => { if (fe[i] > 0.75 && x.dur < 0.5 && (k < 0 || fe[i] > fe[k])) k = i; }); // 最不合目標的碎段先丟
+      if (k < 0) { const vols = s.map(meanR).filter(v => v > 0); if (vols.length >= 3) { const mv = median(vols); s.forEach((x, i) => { const v = meanR(x); if (v > 0 && v < 0.4 * mv && (k < 0 || v < meanR(s[k]))) k = i; }); } } // 最小聲的假起音其次
+      if (k < 0) { s.forEach((x, i) => { if (k < 0 || x.dur < s[k].dur) k = i; }); if (s[k].dur >= 0.3) break; } // 舊規則:丟最短(<0.3s)
+      s.splice(k, 1);
+    }
     return s;
   }
   const fold12 = x => x - 12 * Math.round(x / 12);
@@ -396,26 +417,32 @@ const SB = (function () {
   }
   function grade(segs, exp, tol) {
     tol = tol || 0.5; const N = exp.length, ps = segs.map(s => s.m);
+    // 音量明顯偏低的段(不到全場中位數 0.4 倍)多半是假起音:對齊時可便宜略過,也不當基準候選
+    const volOf = s2 => (s2.rs && s2.rs.length) ? s2.rs.reduce((a, b) => a + b, 0) / s2.rs.length : 0;
+    const volsG = segs.map(volOf).filter(v => v > 0);
+    const medV = volsG.length >= 3 ? median(volsG) : 0;
+    const quiet = segs.map(s2 => { const v = volOf(s2); return medV > 0 && v > 0 && v < 0.4 * medV; });
+    const j0 = quiet[0] && quiet.indexOf(false) >= 0 ? quiet.indexOf(false) : 0;
     // 很短、音高落在前後兩音之間的段多半是音與音之間的滑音,略過它的成本比較低
-    const sk = segs.map((s, j) => { if (s.dur > 0.16 || j === 0 || j === segs.length - 1) return null; const lo = Math.min(segs[j - 1].m, segs[j + 1].m) - 0.5, hi = Math.max(segs[j - 1].m, segs[j + 1].m) + 0.5; return (s.m >= lo && s.m <= hi) ? 0.15 : null; });
+    const sk = segs.map((s, j) => { if (quiet[j]) return 0.05; if (s.dur > 0.16 || j === 0 || j === segs.length - 1) return null; const lo = Math.min(segs[j - 1].m, segs[j + 1].m) - 0.5, hi = Math.max(segs[j - 1].m, segs[j + 1].m) + 0.5; return (s.m >= lo && s.m <= hi) ? 0.15 : null; });
     const res = { n: segs.length, N, notes: [], allOk: false, slope: 0, count: segs.length, extra: 0, base: NaN, firstBase: false };
     if (!segs.length) return res;
     // 候選 do:每個偵測音 × 每個題目音;以最小對齊成本選,平手時偏好「第一個音當基準」
     let best = null;
     const tried = {};
-    for (let j = 0; j < ps.length; j++) for (let i = 0; i < N; i++) {
+    for (let j = 0; j < ps.length; j++) { if (quiet[j]) continue; for (let i = 0; i < N; i++) {
       const base = ps[j] - exp[i]; const key = Math.round(fold12(base) * 20); if (tried[key]) continue; tried[key] = 1;
-      const a = align(ps, exp, base, tol, sk); const first = (j === 0 && i === 0);
+      const a = align(ps, exp, base, tol, sk); const first = (j === j0 && i === 0);
       const score = a.cost - (first ? 0.15 : 0);
       if (!best || score < best.score) best = { score, base, a, first };
-    }
+    } }
     const ev = evalAsg(ps, exp, best.base, best.a.asg, tol);
     // 有些情況第一個音當基準本身就全對,優先採用
-    const a0 = align(ps, exp, ps[0] - exp[0], tol, sk), ev0 = evalAsg(ps, exp, ps[0] - exp[0], a0.asg, tol);
-    const use = (ev0.ok >= ev.ok) ? { ev: ev0, base: ps[0] - exp[0], asg: a0.asg } : { ev, base: best.base, asg: best.a.asg };
+    const a0 = align(ps, exp, ps[j0] - exp[0], tol, sk), ev0 = evalAsg(ps, exp, ps[j0] - exp[0], a0.asg, tol);
+    const use = (ev0.ok >= ev.ok) ? { ev: ev0, base: ps[j0] - exp[0], asg: a0.asg } : { ev, base: best.base, asg: best.a.asg };
     const asgF = fixRunMissing(use.asg.slice(), segs, exp);
     const evF = evalAsg(ps, exp, use.base, asgF, tol);
-    res.notes = evF.notes; res.slope = evF.slope; res.base = use.base; res.firstBase = (use.base === ps[0] - exp[0]);
+    res.notes = evF.notes; res.slope = evF.slope; res.base = use.base; res.firstBase = (use.base === ps[j0] - exp[0]);
     const used = asgF.filter(x => x >= 0).length;
     // 滑音殘段(被略過的短段)不算進「聽到幾個音」與「多了幾個」
     let bl = 0; segs.forEach((sg, j) => { if (asgF.indexOf(j) >= 0) return; if (sg.dur <= 0.16 && j > 0 && j < segs.length - 1 && sg.m >= Math.min(segs[j - 1].m, segs[j + 1].m) - 1.5 && sg.m <= Math.max(segs[j - 1].m, segs[j + 1].m) + 1.5) bl++; });

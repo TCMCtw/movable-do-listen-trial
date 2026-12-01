@@ -495,8 +495,9 @@ const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Macintosh/.test(n
 let warmStream = null, warmPending = null;
 function warmMic() {
   if (IS_IOS || window.__testNoWarm || warmStream || warmPending) return; // __testNoWarm:自動測試用(假麥克風的 fixture 從 #go 才開始播)
-  warmPending = getMic().then(s => { warmStream = s; warmPending = null; }).catch(() => { warmPending = null; });
+  warmPending = getMic().then(s => { warmStream = s; warmPending = null; s.getAudioTracks().forEach(t => { t.addEventListener('ended', () => { if (warmStream === s) warmStream = null; }); t.addEventListener('mute', () => { if (warmStream === s) warmStream = null; }); }); }).catch(() => { warmPending = null; });
 }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !IS_IOS && !window.__testNoWarm && cfg.voice && cfg.ref && streamDead(warmStream)) warmMic(); }); // 閒置回來:常開麥克風死了就先重開
 window.addEventListener('pagehide', () => { if (warmStream) { try { warmStream.getTracks().forEach(t => t.stop()); } catch (e) {} warmStream = null; } });
 document.querySelectorAll('[data-voice]').forEach(b => b.onclick = () => { cfg.voice = b.dataset.voice; saveCfg(); renderCfg(); warmMic(); });
 document.querySelectorAll('[data-ref]').forEach(b => b.onclick = () => { cfg.ref = b.dataset.ref; saveCfg(); renderCfg(); warmMic(); if (!$('practice').hidden && !cur) newQ(); });
@@ -638,9 +639,10 @@ function micFail(e) {
   $('micmsg').textContent = m; $('micmsg').hidden = false; $('go').disabled = false; $('go').hidden = false; $('stopbtn').hidden = true; busy = false;
   setStatus('沒辦法錄音。看下面的說明,處理好再按一次開始。');
 }
+function streamDead(st) { return !st || !st.getAudioTracks().length || !st.getAudioTracks().some(t => t.readyState === 'live' && !t.muted); } // 閒置後瀏覽器會把 track 靜音或結束:readyState live 但 muted 的串流收到的是無聲
+function dropWarm() { if (warmStream) { try { warmStream.getTracks().forEach(t => t.stop()); } catch (e) {} warmStream = null; } }
 async function getMic() {
-  if (warmStream && warmStream.getAudioTracks().some(t => t.readyState === 'live')) return warmStream; // 重用常開麥克風(桌機)
-  warmStream = null;
+  if (warmStream) { if (!streamDead(warmStream)) return warmStream; dropWarm(); } // 重用常開麥克風(桌機);死了就重開
   const md = navigator.mediaDevices; if (!md || !md.getUserMedia) throw { name: 'NoMD' };
   try { return await md.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
   catch (e) { if (e && e.name === 'OverconstrainedError') return await md.getUserMedia({ audio: true }); throw e; }
@@ -659,6 +661,7 @@ $('go').onclick = async () => {
   await unlockAudio();
   let stream; try { stream = await getMic(); } catch (e) { stopRef(); micFail(e); return; }
   const c = audioCtx();
+  if (c.state !== 'running') { try { await c.resume(); } catch (e) {} } // 閒置後 AudioContext 可能被系統暫停(iOS interrupted 也算)
   const src = c.createMediaStreamSource(stream), node = c.createScriptProcessor(4096, 1, 1);
   const chunks = []; let recOn = false, started = false, lastVoice = 0, peak = 0, thr = 0.02, firstCb = 0, noiseMin = 1, noiseN = 0;
   const gain = c.createGain(); gain.gain.value = 0;
@@ -679,7 +682,15 @@ $('go').onclick = async () => {
   // 2) 等第一個錄音 callback,之後才能把播放事件的時間換算成錄音時間
   const tCb = performance.now();
   await new Promise(r2 => { const iv = setInterval(() => { if (firstCb || performance.now() - tCb > 2000) { clearInterval(iv); r2(); } }, 25); });
-  if (!firstCb) firstCb = performance.now() - 4096 / c.sampleRate * 1000;
+  if (!firstCb && c.state !== 'running') { try { await c.resume(); } catch (e) {} await new Promise(r2 => { const t2 = performance.now(); const iv = setInterval(() => { if (firstCb || performance.now() - t2 > 1500) { clearInterval(iv); r2(); } }, 25); }); } // 第一次沒等到多半是 context 還在睡,resume 後再等一次
+  if (!firstCb) { // 錄音管線真的沒反應:清掉重來,請使用者再按一次
+    try { node.disconnect(); src.disconnect(); } catch (e) {}
+    if (stream !== warmStream) { try { stream.getTracks().forEach(t => t.stop()); } catch (e) {} } else dropWarm();
+    busy = false; $('go').disabled = false; $('go').hidden = false; $('micmsg').hidden = false;
+    $('micmsg').textContent = '麥克風閒置太久睡著了,已幫你重開。請再按一次開始。';
+    setStatus('麥克風剛剛沒有反應,已重新整理。請再按一次開始。');
+    return;
+  }
   rec.perfToRec = p => (4096 + (p - firstCb) * c.sampleRate / 1000) / c.sampleRate;
   // 3) 依參考音實際播出狀況,決定「請唱!」時機與錄音中的遮蔽區間
   if (!IS_IOS && cfg.ref !== 'none') refP = playRef(refM); // 桌機:麥克風已開(多半是常開),現在才播參考音,錄音收得到、分析會遮蔽

@@ -143,7 +143,7 @@
       <button type="button" class="btn" id="nextq" hidden>下一題</button>
     </div>
   </div>
-  <footer>測試版,只給測試使用。麥克風的聲音只在你的手機或電腦裡處理,不會上傳。</footer>
+  <footer>測試版,只給測試使用。電腦版練習期間麥克風會保持開著,離開本頁就關閉。麥克風的聲音只在你的手機或電腦裡處理,不會上傳。</footer>
 </div>
 <script>
 // ===== 唱名唱回去:音高追蹤、切音、相對音高評分(純函式,可在 node 測試)=====
@@ -230,7 +230,14 @@ const SB = (function () {
       return stepSplit(cut(0, bi)).concat(stepSplit(cut(bi, L)));
     };
     const fin = []; segs.forEach(s => stepSplit(s).forEach(p => fin.push(p)));
-    return fin.map(s => { const a = Math.floor(s.ms.length * 0.2), b = Math.max(a + 1, Math.ceil(s.ms.length * 0.85)); return { t0: s.t0, t1: s.t1, dur: s.t1 - s.t0 + 0.02, m: median(s.ms.slice(a, b)), n: s.ms.length, rs: s.rs, ts: s.ts, ms: s.ms }; });
+    // 段的最終音高:以音量加權的中位數。安靜又雜的音(例如麥克風剛暖機的前兩個音),較響的 frame 訊噪比较好、音高比較可信
+    const wmed = (ms, ws) => {
+      const pr = ms.map((v, i) => [v, ws[i] || 0]).sort((p, q) => p[0] - q[0]);
+      let tw = 0; pr.forEach(p => tw += p[1]); if (!pr.length) return NaN; if (tw <= 0) return pr[pr.length >> 1][0];
+      let cw = 0; for (let i = 0; i < pr.length; i++) { cw += pr[i][1]; if (cw >= tw / 2) return pr[i][0]; }
+      return pr[pr.length - 1][0];
+    };
+    return fin.map(s => { const a = Math.floor(s.ms.length * 0.2), b = Math.max(a + 1, Math.ceil(s.ms.length * 0.85)); return { t0: s.t0, t1: s.t1, dur: s.t1 - s.t0 + 0.02, m: wmed(s.ms.slice(a, b), s.rs.slice(a, b)), n: s.ms.length, rs: s.rs, ts: s.ts, ms: s.ms }; });
   }
   function cleanSegs(segs, expectedN, exp) {
     let s = segs.slice();
@@ -424,7 +431,7 @@ const SB = (function () {
       else { dev += tr.hopS; if (dev > 0.06) { if (run > best) { best = run; bS = start; bE = f.t; } run = 0; } }
     });
     if (run > best) { best = run; bS = start; bE = t1 + 0.6; }
-    if (best < 0.55 || bS < 0 || bS > t0 + 0.6) return null;
+    if (best < 0.55 || bS < 0 || bS > t0 + 0.6 || bE < t1 - 0.45) return null; // 音必須真的持續到參考音尾,避免把同音高的第一個唱音誤當參考音(桌機先開麥克風時,唱音會落在參考音時段內)
     return { t0: Math.min(t0, bS), t1: Math.min(Math.max(t1, bE + 0.15), t0 + 2.4) };
   }
   function analyze(x, sr, exp, opt) {
@@ -470,8 +477,17 @@ function renderCfg() {
   $('setupcard').hidden = ready;
   if (ready) $('cfgsum').firstElementChild.textContent = '設定:' + (cfg.voice === 'male' ? '男聲' : '女聲') + ' · ' + ({ none:'不播參考音', do:'先播 do', start:'先播這題的起音' }[cfg.ref]);
 }
-document.querySelectorAll('[data-voice]').forEach(b => b.onclick = () => { cfg.voice = b.dataset.voice; saveCfg(); renderCfg(); });
-document.querySelectorAll('[data-ref]').forEach(b => b.onclick = () => { cfg.ref = b.dataset.ref; saveCfg(); renderCfg(); if (!$('practice').hidden && !cur) newQ(); });
+// 常開麥克風(桌機):設定一選好(使用者手勢)就先開麥克風,整場練習共用,第一題前增益已暖機;離開頁面才關。
+// iOS 不這麼做:麥克風一開,<audio> 參考音會被聽筒模式吃掉,所以 iOS 維持每題「先播音、再開麥克風」。
+const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && (navigator.maxTouchPoints || 0) > 1);
+let warmStream = null, warmPending = null;
+function warmMic() {
+  if (IS_IOS || window.__testNoWarm || warmStream || warmPending) return; // __testNoWarm:自動測試用(假麥克風的 fixture 從 #go 才開始播)
+  warmPending = getMic().then(s => { warmStream = s; warmPending = null; }).catch(() => { warmPending = null; });
+}
+window.addEventListener('pagehide', () => { if (warmStream) { try { warmStream.getTracks().forEach(t => t.stop()); } catch (e) {} warmStream = null; } });
+document.querySelectorAll('[data-voice]').forEach(b => b.onclick = () => { cfg.voice = b.dataset.voice; saveCfg(); renderCfg(); warmMic(); });
+document.querySelectorAll('[data-ref]').forEach(b => b.onclick = () => { cfg.ref = b.dataset.ref; saveCfg(); renderCfg(); warmMic(); if (!$('practice').hidden && !cur) newQ(); });
 $('chg').onclick = () => { cfg.voice = null; cfg.ref = null; saveCfg(); renderCfg(); };
 // ---- 聲音 ----
 let ac = null;
@@ -528,7 +544,7 @@ function seqWavUrl(notes, sr) { // notes: [{midi, t, d}] → 單聲道 wav 的 b
   notes.forEach(nt => addToneBuf(tmp, Math.round(nt.t * sr), Math.round(nt.d * sr), sr, nt.midi, nt.d));
   return wavUrlOf(tmp, sr);
 }
-function compWavUrl(items, sr) { // items: {tone:midi} | {sung:[t0,t1]}(從本次錄音剪出)→ 一段接一段的 wav
+function compWavUrl(items, sr) { // items: {tone:midi} | {sung:[t0,t1]}(從本次錄音剪出)→ 一段接一段的 wav;唱的片段會補到與合成音同響度(上限 60 倍,接近噪音地板不放大)
   const L = window.__last, X = L.x, gapIn = 0.12, gapOut = 0.45;
   const parts = []; let t = 0.05;
   items.forEach(it => {
@@ -536,10 +552,27 @@ function compWavUrl(items, sr) { // items: {tone:midi} | {sung:[t0,t1]}(從本�
     else { const a = Math.max(0, it.sung[0] - 0.03), b = Math.min(it.sung[1] + 0.03, it.sung[0] + 1.3); parts.push({ kind: 'sung', t, a, b }); t += (b - a) + gapOut; }
   });
   const tmp = new Float32Array(Math.round(sr * (t + 0.15)));
+  const rmsOf = (arr, a, b) => { let s = 0, n = 0; for (let i = Math.max(0, a); i < Math.min(b, arr.length); i++) { s += arr[i] * arr[i]; n++; } return n ? Math.sqrt(s / n) : 0; };
+  let toneR = 0;
+  parts.forEach(pt => { // 先寫合成音,順便量它的響度
+    if (pt.kind !== 'tone') return;
+    const off = Math.round(pt.t * sr); addToneBuf(tmp, off, Math.round(pt.d * sr), sr, pt.midi, pt.d);
+    const r = rmsOf(tmp, off, off + Math.round(pt.d * sr)); if (r > toneR) toneR = r;
+  });
+  const hop = Math.round(sr * 0.02), win = Math.round(sr * 0.04), frs = []; // 錄音的噪音地板
+  for (let i = 0; i + win <= X.length; i += hop) { let s = 0; for (let j = i; j < i + win; j++) s += X[j] * X[j]; frs.push(Math.sqrt(s / win)); }
+  frs.sort((a, b) => a - b);
+  const floor = frs.length ? frs[Math.floor(frs.length * 0.1)] : 0;
+  const fade = Math.max(1, Math.round(sr * 0.015));
   parts.forEach(pt => {
-    const off = Math.round(pt.t * sr);
-    if (pt.kind === 'tone') addToneBuf(tmp, off, Math.round(pt.d * sr), sr, pt.midi, pt.d);
-    else { const s0 = Math.round(pt.a * sr), s1 = Math.min(X.length, Math.round(pt.b * sr)); for (let i = s0; i < s1 && off + i - s0 < tmp.length; i++) tmp[off + i - s0] += X[i]; }
+    if (pt.kind !== 'sung') return;
+    const off = Math.round(pt.t * sr), s0 = Math.round(pt.a * sr), s1 = Math.min(X.length, Math.round(pt.b * sr));
+    const r = rmsOf(X, s0, s1);
+    const g = (toneR > 0 && r > 2.5 * floor) ? Math.max(1, Math.min(120, toneR / r)) : 1;
+    for (let i = s0; i < s1 && off + i - s0 < tmp.length; i++) {
+      const k = i - s0, e = Math.min(1, k / fade, (s1 - 1 - i) / fade);
+      tmp[off + k] += X[i] * (1 + (g - 1) * Math.max(0, e));
+    }
   });
   return wavUrlOf(tmp, sr);
 }
@@ -578,7 +611,7 @@ function stopRec(silent) {
   stopRef();
   if (!rec) return; const r = rec; rec = null;
   try { r.node.disconnect(); r.src.disconnect(); } catch (e) {}
-  try { r.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
+  if (r.stream !== warmStream) { try { r.stream.getTracks().forEach(t => t.stop()); } catch (e) {} } // 常開麥克風不停,整場練習保持暖機
   r.timers.forEach(clearTimeout);
   try { $('status').classList.remove('cue'); } catch (e) {}
   if (!silent) finish(r);
@@ -594,6 +627,8 @@ function micFail(e) {
   setStatus('沒辦法錄音。看下面的說明,處理好再按一次開始。');
 }
 async function getMic() {
+  if (warmStream && warmStream.getAudioTracks().some(t => t.readyState === 'live')) return warmStream; // 重用常開麥克風(桌機)
+  warmStream = null;
   const md = navigator.mediaDevices; if (!md || !md.getUserMedia) throw { name: 'NoMD' };
   try { return await md.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
   catch (e) { if (e && e.name === 'OverconstrainedError') return await md.getUserMedia({ audio: true }); throw e; }
@@ -602,12 +637,12 @@ $('go').onclick = async () => {
   if (busy || !cur) return; busy = true; $('go').disabled = true; $('micmsg').hidden = true; $('result').hidden = true; $('chart').hidden = true;
   document.querySelectorAll('.syl').forEach(d => d.className = 'syl');
   const tClk = performance.now();
-  // 1) 參考音:先於麥克風用 <audio> 播出(靜音鍵不擋;也不會被 iOS 聽筒模式吃掉)
+  // 1) 參考音:iOS 先於麥克風用 <audio> 播出(靜音鍵不擋;也不會被 iOS 聽筒模式吃掉);桌機等麥克風開好再播(第 3 步),增益趁播音時暖機
   let refM = 0, refP = null;
   if (cfg.ref !== 'none') {
     refM = doMidi + (cfg.ref === 'start' ? cur.o[0] : 0);
     setStatus(cfg.ref === 'start' ? '聽這題的起音…聽完看到「請唱!」再開始(沒聽到?調大媒體音量、關掉靜音鍵)' : '聽 do…聽完看到「請唱!」再開始(沒聽到?調大媒體音量、關掉靜音鍵)');
-    refP = playRef(refM);
+    if (IS_IOS) refP = playRef(refM);
   } else setStatus('請允許麥克風(第一次會跳出詢問)…');
   await unlockAudio();
   let stream; try { stream = await getMic(); } catch (e) { stopRef(); micFail(e); return; }
@@ -635,6 +670,7 @@ $('go').onclick = async () => {
   if (!firstCb) firstCb = performance.now() - 4096 / c.sampleRate * 1000;
   rec.perfToRec = p => (4096 + (p - firstCb) * c.sampleRate / 1000) / c.sampleRate;
   // 3) 依參考音實際播出狀況,決定「請唱!」時機與錄音中的遮蔽區間
+  if (!IS_IOS && cfg.ref !== 'none') refP = playRef(refM); // 桌機:麥克風已開(多半是常開),現在才播參考音,錄音收得到、分析會遮蔽
   let goAt = firstCb + 350;
   if (refP) {
     let r = await refP;
@@ -735,17 +771,21 @@ $('demo').onclick = () => {
   cur.o.forEach(o => { notes.push({ midi: baseM + o, t, d: 0.55 }); t += 0.65; });
   playUrl(seqWavUrl(notes));
 };
-function normForPlay(x, sr, segs) { // 只影響播放:逐段溫和補音量,安靜的音拉到最響段的 0.7 倍(上限 6 倍、不減弱),段邊界淡入淡出,最後軟限制防爆音
+function normForPlay(x, sr, segs) { // 只影響播放:每個音拉到共同響度(上限 60 倍),太小聲的開頭也聽得見;接近噪音地板的段不放大;整體再對齊到舒適音量;軟限制不削波
   const y = new Float32Array(x);
   if (!segs || !segs.length) return y;
+  const hop = Math.round(sr * 0.02), win = Math.round(sr * 0.04), frs = [];
+  for (let i = 0; i + win <= x.length; i += hop) { let s = 0; for (let j = i; j < i + win; j++) s += x[j] * x[j]; frs.push(Math.sqrt(s / win)); }
+  frs.sort((a, b) => a - b);
+  const floor = frs.length ? frs[Math.floor(frs.length * 0.1)] : 0; // 噪音地板:全錄音 20ms 音量的第 10 百分位
   const rmsOf = (a, b) => { let s = 0, n = 0; for (let i = Math.max(0, a); i < Math.min(b, x.length); i++) { s += x[i] * x[i]; n++; } return n ? Math.sqrt(s / n) : 0; };
   const rs = segs.map(sg => rmsOf(Math.round(sg.t0 * sr), Math.round(sg.t1 * sr)));
-  const loudest = Math.max.apply(null, rs);
-  if (!loudest) return y;
-  const fade = Math.max(1, Math.round(sr * 0.03));
+  const loud = Math.max.apply(null, rs);
+  if (!loud) return y;
+  const target = 0.85 * loud, fade = Math.max(1, Math.round(sr * 0.03));
   segs.forEach((sg, j) => {
-    if (!rs[j]) return;
-    const g = Math.max(1, Math.min(6, 0.7 * loudest / rs[j]));
+    if (!rs[j] || rs[j] < 2.5 * floor) return; // 接近噪音地板的段不要放大(避免把雜音拉出來)
+    const g = Math.max(1, Math.min(120, target / rs[j]));
     if (g <= 1.001) return;
     const a = Math.max(0, Math.round(sg.t0 * sr)), b = Math.min(y.length, Math.round(sg.t1 * sr));
     for (let i = a; i < b; i++) {
@@ -753,6 +793,8 @@ function normForPlay(x, sr, segs) { // 只影響播放:逐段溫和補音量,安
       y[i] *= 1 + (g - 1) * Math.max(0, e);
     }
   });
+  const G = Math.min(60, 0.16 / loud); // 整體對齊:最響的音 → RMS 0.16(約 -16 dBFS)
+  if (Math.abs(G - 1) > 0.001) for (let i = 0; i < y.length; i++) y[i] *= G;
   for (let i = 0; i < y.length; i++) { const a = Math.abs(y[i]); if (a > 0.98) y[i] = Math.sign(y[i]) * (0.98 + (a - 0.98) / (1 + (a - 0.98) * 8)); } // 軟限制,不削波
   return y;
 }

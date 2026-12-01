@@ -153,7 +153,7 @@
       <button type="button" class="btn" id="nextq" hidden>下一題</button>
     </div>
   </div>
-  <footer>測試版 build 2026-12-01 16:37,只給測試使用。電腦版練習期間麥克風會保持開著,離開本頁就關閉。麥克風的聲音只在你的手機或電腦裡處理,不會上傳。</footer>
+  <footer>測試版 build 2026-12-01 16:57,只給測試使用。電腦版練習期間麥克風會保持開著,離開本頁就關閉。麥克風的聲音只在你的手機或電腦裡處理,不會上傳。</footer>
 </div>
 <script>
 // ===== 唱名唱回去:音高追蹤、切音、相對音高評分(純函式,可在 node 測試)=====
@@ -450,6 +450,37 @@ const SB = (function () {
     res.extra = Math.max(0, res.count - used);
     res.allOk = evF.ok === N; return res;
   }
+  // 缺音診斷:缺的音若在其位置上下 2 個半音內有「跑到別的唱名位置的音」或「被略過的音」,
+  // 視為把該音唱偏了(唱高/唱低),不是沒唱。同唱名另一個位置的段不算(避免把正確的 t3 sol 當成 t5 sol 唱偏)。
+  // suppressExtra:每個缺音都有解釋且解釋數 >= 多出數時,不再提示「多了 N 個」。
+  function missDiag(g, segs, exp, tol) {
+    tol = tol || 0.5;
+    const tgtOf = {}; g.notes.forEach(n => { if (n.seg >= 0) tgtOf[n.seg] = n.i; });
+    const pc = e => ((e % 12) + 12) % 12;
+    // 旋律實際唱的八度:已配到音的八度偏移中位數(base 的八度代表是任意的,不能直接當絕對位置)
+    const octs = g.notes.filter(n => !n.missing && n.seg >= 0).map(n => Math.round((segs[n.seg].m - g.base - exp[n.i]) / 12));
+    const medOct = octs.length ? median(octs) : 0;
+    const byTarget = {};
+    g.notes.forEach(n => {
+      if (!n.missing) return;
+      const slot = g.base + exp[n.i] + 12 * medOct; // 該目標在旋律實際八度裡的位置
+      let best = null;
+      segs.forEach((s, j) => {
+        const d = s.m - slot;
+        if (Math.abs(d) <= tol || Math.abs(d) > 2.0) return;
+        const t = tgtOf[j];
+        if (t != null && pc(exp[t]) === pc(exp[n.i])) return;
+        if (!best || Math.abs(d) < Math.abs(best.d)) best = { seg: j, dev: d };
+      });
+      if (best) {
+        let li = -1, ld = Infinity;
+        exp.forEach((e, i2) => { if (i2 === n.i) return; const dd = Math.abs(segs[best.seg].m - (g.base + e + 12 * medOct)); if (dd < ld) { ld = dd; li = i2; } });
+        byTarget[n.i] = { seg: best.seg, dev: best.dev, landIdx: li };
+      }
+    });
+    const explained = Object.keys(byTarget).length;
+    return { byTarget, explained, suppressExtra: explained > 0 && explained >= g.extra };
+  }
   // 參考音遮蔽:錄音裡真的聽到一段穩定、與參考音同音高的長音(從參考音開頭附近開始),才把該時段標成無聲。
   // 若參考音其實沒播出來(靜音鍵、瀏覽器阻擋),學生緊接著唱的音不會被誤刪。
   // tone = { m: 參考音 MIDI, t0/t1: 事件推得的播出區間(秒) }。回傳實際遮蔽區間或 null。
@@ -475,7 +506,7 @@ const SB = (function () {
     return { tr, raw, segs, g: grade(segs, exp), mask };
   }
   // 錄音中即時用:最近一幀是否有聲
-  return { track, segment, cleanSegs, grade, analyze, toneMask, toMidi, fold12, median };
+  return { track, segment, cleanSegs, grade, analyze, toneMask, toMidi, fold12, median, missDiag };
 })();
 
 
@@ -759,6 +790,7 @@ function show(A, exp) {
   const g = A.g, N = exp.length, notes = g.notes; $('result').hidden = false;
   notes.forEach((nn, i) => { const d = $('sy' + i); d.className = 'syl ' + (nn.missing ? 'skip' : nn.ok ? 'ok' : 'bad'); });
   const okN = notes.filter(n => n.ok).length; const lines = [];
+  const md = SB.missDiag(g, A.segs, exp);
   if (!A.segs.length) {
     $('verdict').innerHTML = '<b>這次沒聽到唱的聲音。</b>靠近麥克風一點、再大聲一點,按「再唱一次」試試。';
     $('refnote').textContent = ''; $('again').hidden = false; $('nextq').hidden = false; $('chart').hidden = true; $('listenrow').hidden = false; $('demo').hidden = false; $('playcmp').hidden = true; $('cmpinfo').hidden = true; setStatus('沒收到聲音,再來一次。'); return;
@@ -773,16 +805,21 @@ function show(A, exp) {
     const cueTip = window.__last.cfgNow.ref !== 'none' ? '聽完參考音、看到「請唱!」再開始唱。' : '';
     if (okN === N) {} else if (A.g.count <= N - 2) lines.push('我只聽到 ' + A.g.count + ' 個音,應該唱 ' + N + ' 個。可能有些音太小聲沒收到(尤其是低音),靠近麥克風一點、整句用差不多的音量唱。' + cueTip)
     else if (A.g.count < N) lines.push('我只聽到 ' + A.g.count + ' 個音,應該唱 ' + N + ' 個。每個唱名之間稍微分開、每個音唱穩一點。' + cueTip);
-    else if (g.extra > 0) lines.push('我聽到 ' + A.g.count + ' 個音,多了 ' + g.extra + ' 個。每個音唱穩、不要滑來滑去。');
+    else if (g.extra > 0 && !md.suppressExtra) lines.push('我聽到 ' + A.g.count + ' 個音,多了 ' + g.extra + ' 個。每個音唱穩、不要滑來滑去。');
     notes.filter(n => !n.ok && !n.missing && isFinite(n.err)).slice(0, 3).forEach(n => {
       lines.push('第 ' + (n.i + 1) + ' 個音 ' + sylOf(cur.o[n.i]) + ':比正確的位置' + (n.err > 0 ? '高' : '低') + '了 ' + f1(Math.abs(n.errAdj)) + ' 個半音。');
+    });
+    notes.filter(n => n.missing && md.byTarget[n.i]).forEach(n => {
+      const d2 = md.byTarget[n.i];
+      lines.push('第 ' + (n.i + 1) + ' 個音 ' + sylOf(cur.o[n.i]) + ':唱' + (d2.dev > 0 ? '高' : '低') + '了 ' + f1(Math.abs(d2.dev)) + ' 個半音' + (d2.landIdx >= 0 ? ',音跑到 ' + sylOf(cur.o[d2.landIdx]) + (cur.o[d2.landIdx] >= 12 ? "'" : '') + ' 的位置' : '') + '。');
     });
   }
   if (g.allOk && g.extra > 0) lines.push('<span class="cap">(另外多聽到 ' + g.extra + ' 個雜音或短音,我先忽略了。)</span>');
   if (notes.some(n => n.octave !== 0 && !n.missing && n.ok)) lines.push('<span class="cap">(有些音跳了八度,音名是對的,不算錯。)</span>');
   $('verdict').innerHTML = lines.join('<br>');
   // 參考音提醒(不影響對錯)
-  const r = window.__last.cfgNow.ref, p0 = g.base + cur.o[0] - cur.o[0] + exp[0];
+  const n0 = notes.find(n => !n.missing && isFinite(n.midi)); // 八度提醒用第一個唱到的音的原始 MIDI 推算 do;g.base 是相對擬合值,八度位置任意,不能拿來比絕對音高
+  const r = window.__last.cfgNow.ref, p0 = n0 ? n0.midi - exp[n0.i] + exp[0] : g.base + exp[0];
   let rn = '';
   if (r !== 'none') {
     const target = doMidi + (r === 'start' ? cur.o[0] : 0); const raw = p0 - target; const oct = Math.round(raw / 12); const rem = raw - 12 * oct;

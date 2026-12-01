@@ -158,7 +158,7 @@
       <button type="button" class="btn" id="nextq" hidden>下一題</button>
     </div>
   </div>
-  <footer>測試版 build 2026-12-01 21:53,只給測試使用。電腦版練習期間麥克風會保持開著,離開本頁就關閉。麥克風的聲音只在你的手機或電腦裡處理,不會上傳。</footer>
+  <footer>測試版 build 2026-12-01 22:15,只給測試使用。電腦版練習期間麥克風會保持開著,離開本頁就關閉。麥克風的聲音只在你的手機或電腦裡處理,不會上傳。</footer>
 </div>
 <script>
 // ===== 唱名唱回去:音高追蹤、切音、相對音高評分(純函式,可在 node 測試)=====
@@ -529,15 +529,42 @@ const SB = (function () {
     if (best < 0.55 || bS < 0 || bS > t0 + 0.6 || bE < t1 - 0.45) return null; // 音必須真的持續到參考音尾,避免把同音高的第一個唱音誤當參考音(桌機先開麥克風時,唱音會落在參考音時段內)
     return { t0: Math.min(t0, bS), t1: Math.min(Math.max(t1, bE + 0.15), t0 + 2.4) };
   }
+  // 小聲音補收(只在段數少於題目時):兩個已確認音之間的間隙裡,找持續 >=0.25s、音高變化 <0.5 半音、有「先升後降」能量形狀(不是單調衰減的殘響)的低音量平台
+  function fillQuiet(tr, segs, expN) {
+    if (segs.length >= expN || segs.length < 2) return { segs, added: [] };
+    const fr = tr.fr, rs = fr.map(f => f.rms).sort((a, b) => a - b), nf = rs[Math.floor(rs.length * 0.1)] || 0;
+    const out = segs.slice(), added = [];
+    for (let k = 0; k + 1 < segs.length && out.length < expN; k++) {
+      const a = segs[k], b = segs[k + 1]; if (b.t0 - a.t1 < 0.3) continue;
+      const lo = a.t1 + 0.04, hi = b.t0 - 0.02;
+      const g = fr.filter(f => f.t >= lo && f.t <= hi);
+      const ok = g.map(f => isFinite(f.m) && f.cl >= 0.6 && f.rms >= 1.4 * nf && f.rms <= 0.7 * Math.min(a.rs.reduce((p, c) => Math.max(p, c), 0), b.rs.reduce((p, c) => Math.max(p, c), 0)));
+      let best = null;
+      for (let i = 0; i < g.length; i++) {
+        if (!ok[i]) continue; let j = i; while (j + 1 < g.length && (ok[j + 1] || (j + 2 < g.length && ok[j + 2]))) j++;
+        const run = g.slice(i, j + 1).filter((f, q) => ok[i + q]); i = j;
+        if (run.length < 22 || run[run.length - 1].t - run[0].t < 0.25) continue;
+        const med = median(run.map(f => f.m)); const core = run.filter(f => Math.abs(f.m - med) <= 0.4);
+        if (core.length < 22 || core[core.length - 1].t - core[0].t < 0.25) continue;
+        const rr = core.map(f => f.rms), mx = Math.max.apply(null, rr), pk = rr.indexOf(mx);
+        const th = Math.max(3, Math.floor(rr.length / 3)), hm = rr.slice(0, th).reduce((p, c) => p + c, 0) / th, tm = rr.slice(-th).reduce((p, c) => p + c, 0) / th;
+        if (pk < core.length * 0.15 && tm < 0.8 * hm) continue; // 峰值在最前面且越來越小 = 單調衰減的殘響,不收(持平的穩定音要收)
+        if (!best || core.length > best.length) best = core;
+      }
+      if (best) { const ms = best.map(f => f.m), r = best.map(f => f.rms); const n = { t0: best[0].t, t1: best[best.length - 1].t, dur: best[best.length - 1].t - best[0].t + 0.02, m: median(ms), n: ms.length, rs: r, ts: best.map(f => f.t), ms, quiet: true }; out.push(n); added.push(n); }
+    }
+    out.sort((p, q) => p.t0 - q.t0); return { segs: out, added };
+  }
   function analyze(x, sr, exp, opt) {
     const tr = track(x, sr, opt && opt.tone ? [opt.tone.t0, opt.tone.t1] : null);
     const mask = opt && opt.tone ? toneMask(tr, opt.tone) : null;
     if (mask) tr.fr.forEach(f => { if (f.t >= mask.t0 && f.t <= mask.t1) f.v = false; });
-    const raw = segment(tr); const segs = cleanSegs(raw, exp.length, exp);
-    return { tr, raw, segs, g: grade(segs, exp), mask };
+    const raw = segment(tr); let segs = cleanSegs(raw, exp.length, exp);
+    const fq = (opt && opt.noFill) ? { segs, added: [] } : fillQuiet(tr, segs, exp.length); segs = fq.segs;
+    return { tr, raw, segs, g: grade(segs, exp), mask, quietAdded: fq.added };
   }
   // 錄音中即時用:最近一幀是否有聲
-  return { track, segment, cleanSegs, grade, analyze, toneMask, toMidi, fold12, median, missDiag, betweenDiag };
+  return { track, segment, fillQuiet, cleanSegs, grade, analyze, toneMask, toMidi, fold12, median, missDiag, betweenDiag };
 })();
 
 
@@ -623,21 +650,24 @@ let refPlayer = null;
 function stopRef() { if (!refPlayer) return; try { refPlayer.el.pause(); } catch (e) {} try { if (refPlayer.el.src) URL.revokeObjectURL(refPlayer.el.src); } catch (e) {} refPlayer = null; }
 function addToneBuf(tmp, off, N, sr, midi, dur) { // 和參考音同款的合成音,寫入 tmp
   const f0 = mf(midi), rel = Math.max(dur - 0.08, 0.03);
+  // 手機喇叭低頻很弱:基頻低時,把泛音(2~6 倍頻)加強、基頻減弱,音高感不變(整數倍泛音仍指向同一個基頻),但低音在手機上聽得到
+  const L = Math.max(0, Math.min(1, (300 - f0) / 170));
+  const A = [1 - 0.5 * L, 0.35 + 0.65 * L, 0.12 + 0.78 * L, 0.55 * L, 0.4 * L, 0.2 * L];
   for (let i = 0; i < N && off + i < tmp.length; i++) {
     const t = i / sr; let env;
     if (t < 0.02) env = t / 0.02;
     else if (t < rel) env = 0.7 + 0.3 * Math.exp(-(t - 0.02) / Math.max(dur / 3, 0.05));
     else env = (0.7 + 0.3 * Math.exp(-Math.max(rel - 0.02, 0) / Math.max(dur / 3, 0.05))) * Math.exp(-(t - rel) / 0.03);
-    tmp[off + i] += (Math.sin(2 * Math.PI * f0 * t) + 0.35 * Math.sin(4 * Math.PI * f0 * t) + 0.12 * Math.sin(6 * Math.PI * f0 * t)) / 1.5 * env;
+    tmp[off + i] += (A[0] * Math.sin(2 * Math.PI * f0 * t) + A[1] * Math.sin(4 * Math.PI * f0 * t) + A[2] * Math.sin(6 * Math.PI * f0 * t) + A[3] * Math.sin(8 * Math.PI * f0 * t) + A[4] * Math.sin(10 * Math.PI * f0 * t) + A[5] * Math.sin(12 * Math.PI * f0 * t)) / 1.5 * env;
   }
 }
 function wavUrlOf(tmp, sr) { // Float32Array → 16-bit wav 的 blob URL(統一正規化音量)
   const n = tmp.length, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
   let peak = 0; for (let i = 0; i < n; i++) { const a = Math.abs(tmp[i]); if (a > peak) peak = a; }
-  const g = 0.85 / (peak || 1);
+  const g = 1 / (peak || 1), KD = 2, kn = 0.97 / Math.tanh(KD); // 柔和限幅:平均音量比單純正規化到 0.85 大約高 3 dB,不削尖峰
   const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
   w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
-  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, tmp[i] * g)) * 32767, true);
+  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.tanh(KD * tmp[i] * g) * kn * 32767, true);
   return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
 }
 function seqWavUrl(notes, sr) { // notes: [{midi, t, d}] → 單聲道 wav 的 blob URL

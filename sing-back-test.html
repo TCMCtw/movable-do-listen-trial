@@ -79,6 +79,8 @@
   #go{font-size:22px;font-weight:700;min-height:64px;width:100%;margin:8px 0}
   #stopbtn{font-size:20px;font-weight:700;min-height:56px;width:100%;margin:6px 0}
   .opt{flex:1 1 140px}
+  #status.cue{color:var(--teal-bright);font-size:20px !important;font-weight:700;animation:cuepulse .6s ease 3}
+  @keyframes cuepulse{50%{transform:scale(1.12)}}
   .meterwrap{height:10px;background:#1a2a32;border-radius:5px;overflow:hidden;margin:8px 0}
   #meter{height:100%;width:0;background:var(--green);transition:width .08s}
   #chart{width:100%;max-width:600px;display:block;margin:8px auto;background:#1a2a32;border-radius:10px}
@@ -353,9 +355,29 @@ const SB = (function () {
     const used = use.asg.filter(x => x >= 0).length; res.extra = Math.max(0, segs.length - used);
     res.allOk = use.ev.ok === N; return res;
   }
-  function analyze(x, sr, exp) {
-    const tr = track(x, sr); const raw = segment(tr); const segs = cleanSegs(raw, exp.length, exp);
-    return { tr, raw, segs, g: grade(segs, exp) };
+  // 參考音遮蔽:錄音裡真的聽到一段穩定、與參考音同音高的長音(從參考音開頭附近開始),才把該時段標成無聲。
+  // 若參考音其實沒播出來(靜音鍵、瀏覽器阻擋),學生緊接著唱的音不會被誤刪。
+  // tone = { m: 參考音 MIDI, t0/t1: 事件推得的播出區間(秒) }。回傳實際遮蔽區間或 null。
+  function toneMask(tr, tone) {
+    if (!tone || !isFinite(tone.m)) return null;
+    const t0 = Math.max(0, tone.t0 || 0), t1 = Math.max(t0, tone.t1 || 0);
+    if (t1 - t0 < 0.3) return null;
+    let run = 0, start = -1, best = 0, bS = -1, bE = -1, dev = 0;
+    tr.fr.forEach(f => {
+      if (f.t < t0 - 0.05 || f.t > t1 + 0.6) return;
+      if (f.v && Math.abs(f.m - tone.m) <= 1) { if (!run) start = f.t; run += tr.hopS; dev = 0; }
+      else { dev += tr.hopS; if (dev > 0.06) { if (run > best) { best = run; bS = start; bE = f.t; } run = 0; } }
+    });
+    if (run > best) { best = run; bS = start; bE = t1 + 0.6; }
+    if (best < 0.55 || bS < 0 || bS > t0 + 0.6) return null;
+    return { t0: Math.min(t0, bS), t1: Math.min(Math.max(t1, bE + 0.15), t0 + 2.4) };
+  }
+  function analyze(x, sr, exp, opt) {
+    const tr = track(x, sr);
+    const mask = opt && opt.tone ? toneMask(tr, opt.tone) : null;
+    if (mask) tr.fr.forEach(f => { if (f.t >= mask.t0 && f.t <= mask.t1) f.v = false; });
+    const raw = segment(tr); const segs = cleanSegs(raw, exp.length, exp);
+    return { tr, raw, segs, g: grade(segs, exp), mask };
   }
   // 錄音中即時用:最近一幀是否有聲
   return { track, segment, cleanSegs, grade, analyze, toMidi, fold12, median };
@@ -422,6 +444,44 @@ function tone(c, freq, t, dur, amp) {
   [[1, 1], [2, 0.35], [3, 0.12]].forEach(([m, a]) => { const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = freq * m; const og = c.createGain(); og.gain.value = a / 1.5; o.connect(og); og.connect(g); o.start(t); o.stop(t + dur + 0.15); });
 }
 const mf = m => 440 * Math.pow(2, (m - 69) / 12);
+// ---- 參考音/示範音(用 <audio> 播生成的 wav:iPhone 靜音鍵不擋媒體音;且在開麥克風「之前」播,避免 iOS 把輸出切到聽筒)----
+const TONE_MAIN = 1.2;
+let refPlayer = null;
+function stopRef() { if (!refPlayer) return; try { refPlayer.el.pause(); } catch (e) {} try { if (refPlayer.el.src) URL.revokeObjectURL(refPlayer.el.src); } catch (e) {} refPlayer = null; }
+function seqWavUrl(notes) { // notes: [{midi, t, d}] → 單聲道 22050Hz wav 的 blob URL
+  const sr = 22050; let end = 0; notes.forEach(n => { end = Math.max(end, n.t + n.d + 0.25); });
+  const n = Math.round(sr * end), buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf), tmp = new Float32Array(n);
+  notes.forEach(nt => {
+    const f0 = mf(nt.midi), off = Math.round(nt.t * sr), N = Math.min(Math.round(nt.d * sr), n - off), dur = nt.d, rel = Math.max(dur - 0.08, 0.03);
+    for (let i = 0; i < N; i++) {
+      const t = i / sr; let env;
+      if (t < 0.02) env = t / 0.02;
+      else if (t < rel) env = 0.7 + 0.3 * Math.exp(-(t - 0.02) / Math.max(dur / 3, 0.05));
+      else env = (0.7 + 0.3 * Math.exp(-Math.max(rel - 0.02, 0) / Math.max(dur / 3, 0.05))) * Math.exp(-(t - rel) / 0.03);
+      tmp[off + i] += (Math.sin(2 * Math.PI * f0 * t) + 0.35 * Math.sin(4 * Math.PI * f0 * t) + 0.12 * Math.sin(6 * Math.PI * f0 * t)) / 1.5 * env;
+    }
+  });
+  let peak = 0; for (let i = 0; i < n; i++) { const a = Math.abs(tmp[i]); if (a > peak) peak = a; }
+  const g = 0.85 / (peak || 1);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, tmp[i] * g)) * 32767, true);
+  return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+}
+function playRef(midi) { // 回傳 Promise<{el,ok,start,end}|null>;start/end 為 performance.now 時間
+  return new Promise(res => {
+    let fin = false; const done = r => { if (!fin) { fin = true; res(r); } };
+    const rec = { el: new Audio(), ok: false, start: 0, end: 0 };
+    stopRef(); refPlayer = rec;
+    const el = rec.el; el.preload = 'auto';
+    el.addEventListener('playing', () => { if (!rec.ok) { rec.ok = true; rec.start = performance.now(); rec.end = rec.start + 1400; done(rec); } });
+    el.addEventListener('ended', () => { rec.end = performance.now(); });
+    el.addEventListener('error', () => done(null));
+    el.src = seqWavUrl([{ midi, t: 0, d: TONE_MAIN }]);
+    try { const p = el.play(); if (p && p.catch) p.catch(() => { try { el.pause(); } catch (e) {} done(null); }); } catch (e) { done(null); }
+    setTimeout(() => { if (!rec.ok) { try { el.pause(); } catch (e) {} done(null); } }, 1800);
+  });
+}
 // ---- 題目 ----
 let bag = [], cur = null, keyIdx = 0, doMidi = 60, rec = null, busy = false;
 function nextPhrase() { if (!bag.length) bag = PHRASES.slice().sort(() => Math.random() - 0.5); return bag.pop(); }
@@ -437,9 +497,11 @@ function setStatus(t) { $('status').textContent = t; }
 // ---- 錄音 ----
 function stopRec(silent) {
   if (!rec) return; const r = rec; rec = null;
+  stopRef();
   try { r.node.disconnect(); r.src.disconnect(); } catch (e) {}
   try { r.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
   r.timers.forEach(clearTimeout);
+  try { $('status').classList.remove('cue'); } catch (e) {}
   if (!silent) finish(r);
 }
 function micFail(e) {
@@ -460,49 +522,72 @@ async function getMic() {
 $('go').onclick = async () => {
   if (busy || !cur) return; busy = true; $('go').disabled = true; $('micmsg').hidden = true; $('result').hidden = true; $('chart').hidden = true;
   document.querySelectorAll('.syl').forEach(d => d.className = 'syl');
+  const tClk = performance.now();
+  // 1) 參考音:先於麥克風用 <audio> 播出(靜音鍵不擋;也不會被 iOS 聽筒模式吃掉)
+  let refM = 0, refP = null;
+  if (cfg.ref !== 'none') {
+    refM = doMidi + (cfg.ref === 'start' ? cur.o[0] : 0);
+    setStatus(cfg.ref === 'start' ? '聽這題的起音…聽完看到「請唱!」再開始(沒聽到?調大媒體音量、關掉靜音鍵)' : '聽 do…聽完看到「請唱!」再開始(沒聽到?調大媒體音量、關掉靜音鍵)');
+    refP = playRef(refM);
+  } else setStatus('請允許麥克風(第一次會跳出詢問)…');
   await unlockAudio();
-  let stream; setStatus('請允許麥克風(第一次會跳出詢問)…');
-  try { stream = await getMic(); } catch (e) { micFail(e); return; }
+  let stream; try { stream = await getMic(); } catch (e) { stopRef(); micFail(e); return; }
   const c = audioCtx();
   const src = c.createMediaStreamSource(stream), node = c.createScriptProcessor(4096, 1, 1);
-  const chunks = []; let recOn = false, started = false, lastVoice = 0, peak = 0, thr = 0.02, t0 = 0, anaIdx = 0, noiseMin = 1, noiseN = 0, nChunk = 0;
+  const chunks = []; let recOn = false, started = false, lastVoice = 0, peak = 0, thr = 0.02, firstCb = 0, noiseMin = 1, noiseN = 0;
   const gain = c.createGain(); gain.gain.value = 0;
   node.onaudioprocess = ev => {
     const x = ev.inputBuffer.getChannelData(0); const now = performance.now();
-    chunks.push(new Float32Array(x)); nChunk++;
+    if (!firstCb) firstCb = now;
+    chunks.push(new Float32Array(x));
     if (!recOn) return;
     let a = 0; for (let i = 0; i < x.length; i++) a += x[i] * x[i]; const rms = Math.sqrt(a / x.length);
     $('meter').style.width = Math.min(100, rms * 600) + '%';
     if (noiseN < 4) { noiseMin = Math.min(noiseMin, rms); noiseN++; thr = Math.min(0.04, Math.max(0.0015, 3 * noiseMin)); return; }
     if (rms > peak) peak = rms; else peak *= 0.995;
-    if (rms > thr) { lastVoice = now; if (!started) { started = true; setStatus('在聽你唱…唱完會自己停,也可以按「唱完了」。'); } }
+    if (rms > thr) { lastVoice = now; if (!started) { started = true; $('status').classList.remove('cue'); setStatus('在聽你唱…唱完會自己停,也可以按「唱完了」。'); } }
     else if (started && now - lastVoice > 1800 && rms < Math.max(thr, 0.15 * peak)) stopRec(false);
   };
   src.connect(node); node.connect(gain); gain.connect(c.destination);
-  rec = { stream, src, node, chunks, sr: c.sampleRate, timers: [], getAna: () => anaIdx, info: { settings: (stream.getAudioTracks()[0] && stream.getAudioTracks()[0].getSettings) ? stream.getAudioTracks()[0].getSettings() : {}, ctxState: c.state, refMode: cfg.ref } };
-  // 參考音
-  let wait = 0.4;
-  if (cfg.ref !== 'none') {
-    const refM = doMidi + (cfg.ref === 'start' ? cur.o[0] : 0);
-    tone(c, mf(refM), c.currentTime + 0.1, 1.2, 0.5); wait = 1.6;
-    setStatus(cfg.ref === 'start' ? '聽這題的起音…' : '聽 do…');
-  } else setStatus('準備…');
+  rec = { stream, src, node, chunks, sr: c.sampleRate, timers: [], refT: null, refDbg: null, perfToRec: null, info: { settings: (stream.getAudioTracks()[0] && stream.getAudioTracks()[0].getSettings) ? stream.getAudioTracks()[0].getSettings() : {}, ctxState: c.state, refMode: cfg.ref } };
+  // 2) 等第一個錄音 callback,之後才能把播放事件的時間換算成錄音時間
+  const tCb = performance.now();
+  await new Promise(r2 => { const iv = setInterval(() => { if (firstCb || performance.now() - tCb > 2000) { clearInterval(iv); r2(); } }, 25); });
+  if (!firstCb) firstCb = performance.now() - 4096 / c.sampleRate * 1000;
+  rec.perfToRec = p => (4096 + (p - firstCb) * c.sampleRate / 1000) / c.sampleRate;
+  // 3) 依參考音實際播出狀況,決定「請唱!」時機與錄音中的遮蔽區間
+  let goAt = firstCb + 350;
+  if (refP) {
+    let r = await refP;
+    if (r && firstCb > r.end + 30) { const rB = await playRef(refM); if (rB) r = rB; } // 第一次允許麥克風而錯過時,補播一次
+    if (r) {
+      rec.refDbg = { ok: true, lag: Math.round(r.start - tClk) };
+      rec.refT = { m: refM, start: r.start, end: () => Math.max(r.end, r.start + 1300) };
+      goAt = Math.max(goAt, r.end + 250);
+    } else {
+      rec.refDbg = { ok: false };
+      setStatus('參考音播不出來(請檢查媒體音量與靜音鍵)。沒關係,直接唱!');
+    }
+  }
+  const goIn = Math.max(0, goAt - performance.now());
   rec.timers.push(setTimeout(() => {
-    if (!rec) return; anaIdx = chunks.length; recOn = true; t0 = performance.now(); setStatus('請唱!看著上面的唱名唱出來。'); $('stopbtn').hidden = false; $('go').hidden = true; $('meterwrap').hidden = false;
-  }, wait * 1000));
-  rec.timers.push(setTimeout(() => { if (rec && !started) { stopRec(false); } }, wait * 1000 + 12000));
-  rec.timers.push(setTimeout(() => { if (rec) stopRec(false); }, wait * 1000 + 25000));
+    if (!rec) return; recOn = true; $('status').classList.add('cue'); setStatus('請唱!看著上面的唱名唱出來。'); $('stopbtn').hidden = false; $('go').hidden = true; $('meterwrap').hidden = false;
+  }, goIn));
+  rec.timers.push(setTimeout(() => { if (rec && !started) { stopRec(false); } }, goIn + 12000));
+  rec.timers.push(setTimeout(() => { if (rec) stopRec(false); }, goIn + 25000));
   window.__recOn = () => recOn;
 };
 $('stopbtn').onclick = () => stopRec(false);
 // ---- 評分與顯示 ----
 const f1 = x => (Math.round(x * 10) / 10).toFixed(1);
 function finish(r) {
-  busy = false; $('stopbtn').hidden = true; $('meterwrap').hidden = true; $('meter').style.width = '0';
-  const used = r.chunks.slice(r.getAna()); let n = 0; used.forEach(a => n += a.length); const x = new Float32Array(n); let p = 0; used.forEach(a => { x.set(a, p); p += a.length; });
-  let n2 = 0; r.chunks.forEach(a => n2 += a.length); const xAll = new Float32Array(n2); p = 0; r.chunks.forEach(a => { xAll.set(a, p); p += a.length; });
+  busy = false; $('stopbtn').hidden = true; $('meterwrap').hidden = true; $('meter').style.width = '0'; $('status').classList.remove('cue');
+  // 分析整段錄音(不再固定砍掉開頭);參考音只有在錄音中真的出現時才被遮蔽
+  let n2 = 0; r.chunks.forEach(a => n2 += a.length); const x = new Float32Array(n2); let p = 0; r.chunks.forEach(a => { x.set(a, p); p += a.length; });
   const exp = cur.o.map(o => o - cur.o[0]);
-  const A = SB.analyze(x, r.sr, exp); window.__last = { A, cfgNow: Object.assign({}, cfg), doMidi, cur, x, xAll, sr: r.sr, info: r.info, anaS: x.length / r.sr };
+  const tone = r.refT ? { m: r.refT.m, t0: r.perfToRec(r.refT.start), t1: r.perfToRec(r.refT.end()) + 0.25 } : null;
+  const A = SB.analyze(x, r.sr, exp, tone ? { tone } : undefined);
+  window.__last = { A, cfgNow: Object.assign({}, cfg), doMidi, cur, x, xAll: x, sr: r.sr, info: r.info, anaS: x.length / r.sr, refDbg: r.refDbg };
   show(A, exp); buildDebug();
 }
 function show(A, exp) {
@@ -520,8 +605,9 @@ function show(A, exp) {
   } else {
     if (okN === N) lines.push('<b>你唱的每個音都在對的位置。</b>');
     else lines.push('<b>這次對了 ' + okN + ' / ' + N + ' 個音。</b>' + (okN * 2 >= N ? '大部分已經抓到了,' : (okN > 0 ? '有抓到幾個了,' : '')) + '再唱一次會更好。');
-    if (okN === N) {} else if (A.segs.length <= N - 2) lines.push('我只聽到 ' + A.segs.length + ' 個音,應該唱 ' + N + ' 個。可能有些音太小聲沒收到(尤其是低音),靠近麥克風一點、整句用差不多的音量唱。')
-    else if (A.segs.length < N) lines.push('我只聽到 ' + A.segs.length + ' 個音,應該唱 ' + N + ' 個。每個唱名之間稍微分開、每個音唱穩一點。');
+    const cueTip = window.__last.cfgNow.ref !== 'none' ? '聽完參考音、看到「請唱!」再開始唱。' : '';
+    if (okN === N) {} else if (A.segs.length <= N - 2) lines.push('我只聽到 ' + A.segs.length + ' 個音,應該唱 ' + N + ' 個。可能有些音太小聲沒收到(尤其是低音),靠近麥克風一點、整句用差不多的音量唱。' + cueTip)
+    else if (A.segs.length < N) lines.push('我只聽到 ' + A.segs.length + ' 個音,應該唱 ' + N + ' 個。每個唱名之間稍微分開、每個音唱穩一點。' + cueTip);
     else if (g.extra > 0) lines.push('我聽到 ' + A.segs.length + ' 個音,多了 ' + g.extra + ' 個。每個音唱穩、不要滑來滑去。');
     notes.filter(n => !n.ok && !n.missing && isFinite(n.err)).slice(0, 3).forEach(n => {
       lines.push('第 ' + (n.i + 1) + ' 個音 ' + sylOf(cur.o[n.i]) + ':比正確的位置' + (n.err > 0 ? '高' : '低') + '了 ' + f1(Math.abs(n.errAdj)) + ' 個半音。');
@@ -557,11 +643,13 @@ function drawChart(A, exp) {
 }
 $('again').onclick = () => { $('result').hidden = true; $('chart').hidden = true; $('again').hidden = true; $('nextq').hidden = true; $('demo').hidden = true; document.querySelectorAll('.syl').forEach(d => d.className = 'syl'); $('go').hidden = false; $('go').disabled = false; setStatus('再按一次開始,把上面的唱名唱出來。'); };
 $('nextq').onclick = () => newQ();
-$('demo').onclick = async () => {
-  await unlockAudio(); const c = audioCtx(); let t = c.currentTime + 0.1; const sung = window.__last ? window.__last.A.segs[0].m : doMidi;
-  const baseM = (window.__last && window.__last.A.segs.length) ? ((function () { const q = sung - cur.o[0]; return q; })()) : doMidi; // 以學員自己的 do 播
-  const lowDo = baseM;
-  cur.o.forEach((o, i) => { tone(c, mf(lowDo + o), t, 0.55, 0.5); t += 0.65; });
+$('demo').onclick = () => {
+  const L = window.__last; // 以學員自己的 do 播(還沒唱過就用題目的 do)
+  const baseM = (L && L.A.segs.length) ? L.A.segs[0].m - cur.o[0] : doMidi;
+  const notes = []; let t = 0.05;
+  cur.o.forEach(o => { notes.push({ midi: baseM + o, t, d: 0.55 }); t += 0.65; });
+  stopRef(); const el = new Audio(); el.preload = 'auto'; el.src = seqWavUrl(notes); refPlayer = { el };
+  try { const p = el.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
 };
 function celebrate() {
   const box = document.createElement('div'); box.className = 'cele'; document.body.appendChild(box);
@@ -585,6 +673,7 @@ function buildDebug() {
   const t = [];
   t.push('裝置: ' + navigator.userAgent.replace(/\s+/g, ' ').slice(0, 120));
   t.push('取樣率 ' + L.sr + ' Hz · 分析長度 ' + f2(L.anaS) + ' 秒 · 全錄 ' + f2(L.xAll.length / L.sr) + ' 秒 · 參考音 ' + L.cfgNow.ref + ' · ' + L.cfgNow.voice);
+  if (L.cfgNow.ref !== 'none') t.push('參考音: ' + (L.refDbg && L.refDbg.ok ? '已播出(點擊後 ' + L.refDbg.lag + 'ms 開始)' : '播不出來') + (A.mask ? ' · 遮蔽錄音 ' + f2(A.mask.t0) + '~' + f2(A.mask.t1) + ' 秒' : ' · 錄音中未發現參考音,未遮蔽'));
   const st = L.info.settings || {}; t.push('麥克風設定 EC=' + st.echoCancellation + ' NS=' + st.noiseSuppression + ' AGC=' + st.autoGainControl + ' rate=' + st.sampleRate);
   const vf = A.tr.fr.filter(a => a.v).length; t.push('音高幀 ' + A.tr.fr.length + ' 有聲 ' + vf + ' (' + Math.round(100 * vf / Math.max(1, A.tr.fr.length)) + '%) · 能量門檻 ' + f2(A.tr.gate * 1000) + '‰');
   t.push('題目 ' + L.cur.o.map(sylOf).join(' ') + ' · 期待(相對第一音半音) ' + exp.join(' '));

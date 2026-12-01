@@ -158,7 +158,7 @@
       <button type="button" class="btn" id="nextq" hidden>下一題</button>
     </div>
   </div>
-  <footer>測試版 build 2026-12-01 19:22,只給測試使用。電腦版練習期間麥克風會保持開著,離開本頁就關閉。麥克風的聲音只在你的手機或電腦裡處理,不會上傳。</footer>
+  <footer>測試版 build 2026-12-01 21:53,只給測試使用。電腦版練習期間麥克風會保持開著,離開本頁就關閉。麥克風的聲音只在你的手機或電腦裡處理,不會上傳。</footer>
 </div>
 <script>
 // ===== 唱名唱回去:音高追蹤、切音、相對音高評分(純函式,可在 node 測試)=====
@@ -257,6 +257,13 @@ const SB = (function () {
   }
   function cleanSegs(segs, expectedN, exp) {
     let s = segs.slice();
+    // 孤立小聲雜音:偵測段數比題目多時,先丟「音量明顯小於多數段、且原始音高與多數段差一個八度以上」的段
+    // (用原始 MIDI 比,不用八度等價:低頻雜音在八度等價下會被當成「完全合 do」而留下,反而擠掉真正的音)。段數不超過題目時不動。
+    if (s.length > expectedN && s.length >= 3) {
+      const mr0 = x => (x.rs && x.rs.length) ? x.rs.reduce((a, b) => a + b, 0) / x.rs.length : 0;
+      const vols = s.map(mr0).filter(v => v > 0), mv = vols.length ? median(vols) : 0, mp = median(s.map(x => x.m));
+      for (let i = s.length - 1; i >= 0 && s.length > expectedN; i--) { const x = s[i]; if (mv > 0 && Math.abs(x.m - mp) >= 12 && mr0(x) < 0.5 * mv) s.splice(i, 1); }
+    }
     // 音與音之間極短(<=0.12s)、音高落在前後兩音之間的段是滑音,先拿掉,數量才算得準
     for (let again = true; again;) { again = false; for (let i = 1; i + 1 < s.length; i++) { const w = 1.5, lo = Math.min(s[i - 1].m, s[i + 1].m) - w, hi = Math.max(s[i - 1].m, s[i + 1].m) + w; if (s[i].dur <= 0.12 && s[i].m >= lo && s[i].m <= hi) { s.splice(i, 1); again = true; break; } } }
     s = s.filter(x => x.dur >= 0.085);
@@ -337,6 +344,24 @@ const SB = (function () {
       s.splice(k, 1);
     }
     return s;
+  }
+  // 缺的音 m,但相鄰的音 b 被配到一段、且那一段落在 m 與 b 之間(兩邊都在 maxD 半音內):
+  // 他其實有唱,只是一個音落在兩個目標中間。兩個音都標「不準」,不再說沒抓到。
+  // 只動呈現,不動配對與誤差門檻。回傳 { byTarget: { m: { b, devM, devB } } }, dev 為調整後(errAdj)的偏差。
+  function betweenDiag(g, exp, maxD) {
+    maxD = maxD || 2.0; const byTarget = {}; const used = {};
+    g.notes.forEach(n => {
+      if (!n.missing) return;
+      [n.i - 1, n.i + 1].forEach(bi => {
+        const b = g.notes[bi]; if (!b || b.missing || b.ok || used[bi] || byTarget[n.i] || !isFinite(b.errAdj)) return;
+        const gap = exp[bi] - exp[n.i]; // 相鄰目標的距離(帶方向)
+        if (gap === 0 || Math.sign(b.errAdj) === Math.sign(gap)) return; // 必須落在兩者之間:偏向 m 的方向
+        const devM = b.errAdj + gap; // 這一段相對 m 目標的偏差
+        if (Math.abs(devM) > maxD || Math.abs(b.errAdj) > maxD) return;
+        byTarget[n.i] = { b: bi, devM, devB: b.errAdj }; used[bi] = true;
+      });
+    });
+    return { byTarget, n: Object.keys(byTarget).length };
   }
   const fold12 = x => x - 12 * Math.round(x / 12);
   // 以某個「do」(impliedDo)為基準評每個音;exp = 預期半音(相對 do 或相對第一音皆可,只要與 base 一致)
@@ -466,6 +491,7 @@ const SB = (function () {
     const octs = g.notes.filter(n => !n.missing && n.seg >= 0).map(n => Math.round((segs[n.seg].m - g.base - exp[n.i]) / 12));
     const medOct = octs.length ? median(octs) : 0;
     const byTarget = {};
+    if (!(g.extra > 0)) return { byTarget, explained: 0, suppressExtra: false, medOct }; // 沒有多出來的段 = 沒有被略過的音可拿來解釋缺音,不亂診斷
     g.notes.forEach(n => {
       if (!n.missing) return;
       const slot = g.base + exp[n.i] + 12 * medOct; // 該目標在旋律實際八度裡的位置
@@ -511,7 +537,7 @@ const SB = (function () {
     return { tr, raw, segs, g: grade(segs, exp), mask };
   }
   // 錄音中即時用:最近一幀是否有聲
-  return { track, segment, cleanSegs, grade, analyze, toneMask, toMidi, fold12, median, missDiag };
+  return { track, segment, cleanSegs, grade, analyze, toneMask, toMidi, fold12, median, missDiag, betweenDiag };
 })();
 
 
@@ -796,6 +822,9 @@ function show(A, exp) {
   notes.forEach((nn, i) => { const d = $('sy' + i); d.className = 'syl ' + (nn.missing ? 'skip' : nn.ok ? 'ok' : 'bad'); });
   const okN = notes.filter(n => n.ok).length; const lines = [];
   const md = SB.missDiag(g, A.segs, exp);
+  const bd = SB.betweenDiag(g, exp); // 缺的音其實落在兩個目標中間:兩個都標不準,不說沒抓到
+  notes.forEach((nn, i) => { if (bd.byTarget[i]) $('sy' + i).className = 'syl bad'; });
+  const ambSet = {}; Object.keys(bd.byTarget).forEach(m => { ambSet[m] = 1; ambSet[bd.byTarget[m].b] = 1; });
   if (!A.segs.length) {
     $('verdict').innerHTML = '<b>這次沒聽到唱的聲音。</b>靠近麥克風一點、再大聲一點,按「再唱一次」試試。';
     $('refnote').textContent = ''; $('again').hidden = false; $('nextq').hidden = false; $('chart').hidden = true; $('listenrow').hidden = false; $('demo').hidden = false; $('playcmp').hidden = true; $('cmpinfo').hidden = true; setStatus('沒收到聲音,再來一次。'); return;
@@ -808,13 +837,18 @@ function show(A, exp) {
     if (okN === N) lines.push('<b>你唱的每個音都在對的位置。</b>');
     else lines.push('<b>這次對了 ' + okN + ' / ' + N + ' 個音。</b>' + (okN * 2 >= N ? '大部分已經抓到了,' : (okN > 0 ? '有抓到幾個了,' : '')) + '再唱一次會更好。');
     const cueTip = window.__last.cfgNow.ref !== 'none' ? '聽完參考音、看到「請唱!」再開始唱。' : '';
-    if (okN === N) {} else if (A.g.count <= N - 2) lines.push('我只聽到 ' + A.g.count + ' 個音,應該唱 ' + N + ' 個。可能有些音太小聲沒收到(尤其是低音),靠近麥克風一點、整句用差不多的音量唱。' + cueTip)
+    if (okN === N) {} else if (A.g.count + bd.n >= N && bd.n > 0) {} else if (A.g.count <= N - 2) lines.push('我只聽到 ' + A.g.count + ' 個音,應該唱 ' + N + ' 個。可能有些音太小聲沒收到(尤其是低音),靠近麥克風一點、整句用差不多的音量唱。' + cueTip)
     else if (A.g.count < N) lines.push('我只聽到 ' + A.g.count + ' 個音,應該唱 ' + N + ' 個。每個唱名之間稍微分開、每個音唱穩一點。' + cueTip);
     else if (g.extra > 0 && !md.suppressExtra) lines.push('我聽到 ' + A.g.count + ' 個音,多了 ' + g.extra + ' 個。每個音唱穩、不要滑來滑去。');
-    notes.filter(n => !n.ok && !n.missing && isFinite(n.err)).slice(0, 3).forEach(n => {
+    notes.filter(n => !n.ok && !n.missing && isFinite(n.err) && !ambSet[n.i]).slice(0, 3).forEach(n => {
       lines.push('第 ' + (n.i + 1) + ' 個音 ' + sylOf(cur.o[n.i]) + ':比正確的位置' + (n.err > 0 ? '高' : '低') + '了 ' + f1(Math.abs(n.errAdj)) + ' 個半音。');
     });
-    notes.filter(n => n.missing && md.byTarget[n.i]).forEach(n => {
+    notes.filter(n => n.missing && bd.byTarget[n.i]).forEach(n => {
+      const q = bd.byTarget[n.i], lowI = Math.min(n.i, q.b), highI = Math.max(n.i, q.b);
+      const dv = ix => (ix === n.i ? q.devM : q.devB), pt = ix => sylOf(cur.o[ix]) + (dv(ix) > 0 ? ' 高 ' : ' 低 ') + f1(Math.abs(dv(ix))) + ' 個半音';
+      lines.push('第 ' + (lowI + 1) + ' 個音 ' + sylOf(cur.o[lowI]) + ' 和第 ' + (highI + 1) + ' 個音 ' + sylOf(cur.o[highI]) + ':我只聽到一個音,高度落在兩個音中間(比 ' + pt(lowI) + ',比 ' + pt(highI) + ')。這兩個音都不準,要唱成兩個不同的音。');
+    });
+    notes.filter(n => n.missing && !bd.byTarget[n.i] && md.byTarget[n.i]).forEach(n => {
       const d2 = md.byTarget[n.i];
       lines.push('第 ' + (n.i + 1) + ' 個音 ' + sylOf(cur.o[n.i]) + ':唱' + (d2.dev > 0 ? '高' : '低') + '了 ' + f1(Math.abs(d2.dev)) + ' 個半音' + (d2.landIdx >= 0 ? ',音跑到 ' + sylOf(cur.o[d2.landIdx]) + (cur.o[d2.landIdx] >= 12 ? "'" : '') + ' 的位置' : '') + '。');
     });
@@ -826,7 +860,8 @@ function show(A, exp) {
   const n0 = notes.find(n => !n.missing && isFinite(n.midi)); // 八度提醒用第一個唱到的音的原始 MIDI 推算 do;g.base 是相對擬合值,八度位置任意,不能拿來比絕對音高
   const r = window.__last.cfgNow.ref, p0 = n0 ? n0.midi - exp[n0.i] + exp[0] : g.base + exp[0];
   let rn = '';
-  if (r !== 'none') {
+  const refFail = window.__last.refDbg && window.__last.refDbg.ok === false;
+  if (r !== 'none' && !refFail) {
     const target = doMidi + (r === 'start' ? cur.o[0] : 0); const raw = p0 - target; const oct = Math.round(raw / 12); const rem = raw - 12 * oct;
     const what = r === 'start' ? '你唱的第一個音 ' : '你的 do ';
     const impl = r === 'start' ? raw : raw; // 起音與 do 皆以第一個音對比
@@ -852,6 +887,8 @@ function drawChart(A, exp) {
   ctx.strokeStyle = '#38505c'; ctx.lineWidth = 1; [0, 2, 4, 5, 7, 9, 11, 12].forEach(s => { if (s >= lo && s <= hi) { ctx.beginPath(); ctx.moveTo(24, y(s)); ctx.lineTo(W - 4, y(s)); ctx.stroke(); } });
   ctx.fillStyle = '#8FA3A0'; ctx.font = '11px sans-serif'; ctx.fillText('正確', 2, 12);
   exp.forEach((e, i) => { ctx.fillStyle = '#2FBFAA'; ctx.fillRect(x(i) - 15, y(e) - 3, 30, 6); });
+  const bdc = SB.betweenDiag(A.g, exp);
+  Object.keys(bdc.byTarget).forEach(m => { const q = bdc.byTarget[m]; ctx.fillStyle = '#E2685A'; ctx.beginPath(); ctx.arc(x(+m), y(exp[+m] + q.devM), 7, 0, 7); ctx.fill(); });
   A.g.notes.forEach((nn, i) => { if (nn.missing) return; const rel = exp[i] + nn.err; ctx.fillStyle = nn.ok ? '#33D17A' : '#E2685A'; ctx.beginPath(); ctx.arc(x(i), y(rel), 7, 0, 7); ctx.fill(); });
 }
 $('again').onclick = () => { stopRef(); $('result').hidden = true; $('chart').hidden = true; $('again').hidden = true; $('nextq').hidden = true; $('listenrow').hidden = true; $('playcmp').hidden = true; $('cmpinfo').hidden = true; document.querySelectorAll('.syl').forEach(d => d.className = 'syl'); $('go').hidden = false; $('go').disabled = false; setStatus('再按一次開始,把上面的唱名唱出來。'); };

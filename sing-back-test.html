@@ -36,7 +36,10 @@
   #choices4 .btn.ch{flex:0 0 auto}
   #score{font-size:14px;font-weight:600;line-height:1.7;margin:2px 0 8px}
   .mel{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0;min-height:52px;align-items:center}
-  .syl{font-size:22px;font-weight:700;min-width:44px;text-align:center;padding:6px 8px;border-radius:10px;border:1.5px solid var(--line)}
+  .syl{font-size:22px;font-weight:700;min-width:44px;text-align:center;padding:5px 8px 4px;border-radius:10px;border:1.5px solid var(--line);display:inline-flex;flex-direction:column;align-items:center;line-height:1.15}
+  .syl .jp-dot{display:flex;gap:3px;height:9px;align-items:center;justify-content:center}
+  .syl .jp-dot i{width:7px;height:7px;border-radius:50%;background:currentColor;display:block}
+  .syl .jp-num{font-size:12px;font-weight:600;opacity:.78;line-height:1.25}
   .syl.cur{border-color:var(--teal-bright);color:var(--teal-bright);background:#1e4f4a}
   .syl.ok{border-color:var(--green);color:var(--green)}
   .syl.bad{border-color:var(--danger);color:var(--danger)}
@@ -463,7 +466,13 @@ const PHRASES = [
   { id:'p8', o:[7,5,4,2,0] },
   { id:'p9', o:[0,4,7,12,7,4,0] }
 ];
-const sylOf = o => SYL[o] || '?';
+const sylOf = o => SYL[o] !== undefined ? SYL[o] : (SYL[((o % 12) + 12) % 12] || '?');
+const JNUM = { 0: '1', 2: '2', 4: '3', 5: '4', 7: '5', 9: '6', 11: '7' }; // 簡譜數字:do=1..ti=7
+function chipHtml(o) { // 簡譜式:高八度在唱名上點點、低八度在下點點(以題目的 do 為準),下面標簡譜數字
+  const pc = ((o % 12) + 12) % 12, lvl = Math.floor(o / 12); // 音高相對題目 do 的八度層級(由旋律音高推出)
+  const dt = n => { let s = ''; for (let k = 0; k < n; k++) s += '<i></i>'; return s; };
+  return '<span class="jp-dot jp-up">' + (lvl > 0 ? dt(lvl) : '') + '</span><span class="jp-sy">' + sylOf(o) + '</span><span class="jp-dot jp-dn">' + (lvl < 0 ? dt(-lvl) : '') + '</span><span class="jp-num">' + (JNUM[pc] || '') + '</span>';
+}
 // ---- 設定(整次練習記住)----
 let cfg = { voice: null, ref: null };
 try { const s = JSON.parse(sessionStorage.getItem('sb-cfg') || '{}'); if (s.voice) cfg.voice = s.voice; if (s.ref) cfg.ref = s.ref; } catch (e) {}
@@ -602,7 +611,7 @@ function pickDo() { keyIdx = Math.floor(Math.random() * 5); const base = cfg.voi
 function newQ() {
   cur = nextPhrase(); pickDo(); stopRec(true);
   const sy = $('sylrow'); sy.innerHTML = '';
-  cur.o.forEach((o, i) => { const d = document.createElement('div'); d.className = 'syl'; d.textContent = sylOf(o); d.id = 'sy' + i; sy.appendChild(d); });
+  cur.o.forEach((o, i) => { const d = document.createElement('div'); d.className = 'syl'; d.id = 'sy' + i; d.innerHTML = chipHtml(o); sy.appendChild(d); });
   $('result').hidden = true; $('chart').hidden = true; $('again').hidden = true; $('nextq').hidden = true; $('listenrow').hidden = true; $('playcmp').hidden = true; $('cmpinfo').hidden = true; $('stopbtn').hidden = true; $('micmsg').hidden = true;
   $('go').hidden = false; $('go').disabled = false; setStatus('準備好了就按下面的大按鈕,然後把上面的唱名唱出來。');
 }

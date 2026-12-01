@@ -178,14 +178,15 @@ const SB = (function () {
   }
   const toMidi = f => 69 + 12 * Math.log2(f / 440);
   function median(a) { const b = a.slice().sort((x, y) => x - y); const m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; }
-  function track(x, sr) {
+  function track(x, sr, excl) { // excl: [t0,t1] 參考音時段,底噪統計要排除(桌機麥克風先開,參考音會進錄音,把底噪墊高、安靜的音就被門檻吃掉)
     const n = 2048 * (sr > 30000 ? Math.round(sr / 44100) : 1), hop = Math.round(sr * 0.01);
     const fr = [];
     for (let s = 0; s + n <= x.length; s += hop) {
       const rms = frameRms(x, s, n); const p = rms > 0.0002 ? pitchFrame(x, s, n, sr) : null;
       fr.push({ t: (s + n / 2) / sr, rms, m: p ? toMidi(p.f) : NaN, cl: p ? p.clarity : 0 });
     }
-    const rs = fr.map(f => f.rms).sort((a, b) => a - b); const p90 = rs[Math.floor(rs.length * 0.9)] || 0;
+    const stat = excl ? fr.filter(f => f.t < excl[0] - 0.05 || f.t > excl[1] + 0.3) : fr;
+    const rs = (stat.length ? stat : fr).map(f => f.rms).sort((a, b) => a - b); const p90 = rs[Math.floor(rs.length * 0.9)] || 0;
     // 底噪:最安靜 20% 幀的中位數;門檻跟著底噪與唱的音量走,輕聲的低音也收得到
     const nf = rs[Math.floor(rs.length * 0.1)] || 0;
     const gate = Math.max(0.0003, 3 * nf);
@@ -435,7 +436,7 @@ const SB = (function () {
     return { t0: Math.min(t0, bS), t1: Math.min(Math.max(t1, bE + 0.15), t0 + 2.4) };
   }
   function analyze(x, sr, exp, opt) {
-    const tr = track(x, sr);
+    const tr = track(x, sr, opt && opt.tone ? [opt.tone.t0, opt.tone.t1] : null);
     const mask = opt && opt.tone ? toneMask(tr, opt.tone) : null;
     if (mask) tr.fr.forEach(f => { if (f.t >= mask.t0 && f.t <= mask.t1) f.v = false; });
     const raw = segment(tr); const segs = cleanSegs(raw, exp.length, exp);

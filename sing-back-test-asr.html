@@ -107,13 +107,13 @@
     <div id="ccZh">
     <div class="note">畫面給你一串唱名(例如 do mi sol do sol mi do),你把它唱出來。音高與評分都在你的手機或電腦裡處理。重點是音與音之間的距離對不對:以你唱的第一個音當作基準,後面每個音和它的距離要符合唱名。</div>
     <div class="note">所以你可以用自己舒服的高度唱,整句高一點或低一個八度都算對。每次唱完都會告訴你哪些音唱準了。沒有及格線,唱得好會慶祝,沒唱好也會告訴你哪裡可以再調整。</div>
-    <div class="note">怎麼唱:按「🎤 開始唱」,把唱名從左到右唱完,按「唱完了」。每個音大約唱半秒到一秒最穩。結果頁裡,綠點是唱準的音,紅點是偏了的音,旁邊標出高了或低了多少(單位是「半音」,0.5 以內算準);圖上每個音後面的淡色帶就是這個及格範圍。「聽我唱的」回放自己的錄音,「聽示範」聽正確唱法,有唱錯的音時,「聽錯的音比較」會先播你唱的、再播示範,讓你對照。</div>
+    <div class="note">怎麼唱:按「🎤 開始唱」,把唱名從左到右唱完,按「唱完了」。每個音大約唱半秒到一秒最穩。結果頁裡,綠點是唱準的音,紅點是偏了的音,旁邊標出高了或低了多少(單位是「半音」,0.5 以內算準);圖上每個音橫線的上下方有淡色帶,就是這個及格範圍;整句慢慢漂移時,帶外也可能是綠的。「聽我唱的」回放自己的錄音,「聽示範」聽正確唱法,有唱錯的音時,「聽錯的音比較」會先播你唱的、再播示範,讓你對照。</div>
     <div class="note">這個實驗頁會用瀏覽器內建的語音辨識來數你唱了幾個唱名,你唱的聲音可能會送到瀏覽器的辨識服務(iPhone Safari 是 Apple、Chrome 是 Google);辨識不到或不支援時,就只用本機偵測。</div>
     <div class="note">規則:每題七個音,唱名不出 do re mi fa sol la ti。以你唱的第一個音為基準,整句唱高唱低、或差一個八度,都算對。太小聲或太短的音會聽不到,當作沒唱;一口氣連著唱、音與音之間不滑過去,辨識最準。電腦版練習時麥克風會保持開著,離開本頁就關閉。</div>
     </div>
     <div id="ccEn" hidden>
     <div class="note" lang="en">What this page trains: What this page trains: sight-singing with movable-do solfege. The screen shows a row of syllables, for example do mi sol do sol mi do, and you sing them out loud. Pitch and scoring are handled on your own phone or computer. What counts is the distance between notes: your first sung note becomes the reference, and every later note must land at the right interval from it. Singing the whole row higher, lower, or in another octave is all correct.</div>
-    <div class="note" lang="en">How to sing: tap「🎤 開始唱」(Start), sing the syllables left to right, then tap「唱完了」(Done). Holding each note for about half a second to one second works best. In the result, green dots are notes in tune and red dots are off, labeled with how high or low in semitones (within 0.5 counts as in tune); the light band behind each note marks that in-tune range.「聽我唱的」replays your recording,「聽示範」plays the model, and when a note is off,「聽錯的音比較」plays your note and then the model so you can compare.</div>
+    <div class="note" lang="en">How to sing: tap「🎤 開始唱」(Start), sing the syllables left to right, then tap「唱完了」(Done). Holding each note for about half a second to one second works best. In the result, green dots are notes in tune and red dots are off, labeled with how high or low in semitones (within 0.5 counts as in tune); the light band just above and below each note's line marks that in-tune range, and when the whole phrase drifts gradually, a green dot can also fall outside the band.「聽我唱的」replays your recording,「聽示範」plays the model, and when a note is off,「聽錯的音比較」plays your note and then the model so you can compare.</div>
     <div class="note" lang="en">Rules: seven notes per round, using only do re mi fa sol la ti. Notes sung too quietly or too short may not be picked up and count as not sung. Singing in one breath without sliding between notes gives the best detection. On desktop the mic stays on while you practice and turns off when you leave this page.</div>
     <div class="note" lang="en">This test page uses your browser's built-in speech recognition to count how many syllables you sang, so your singing may be sent to the browser's recognition service (Apple on iPhone Safari, Google on Chrome); if recognition is unsupported or fails, only the on-device detector is used.</div>
     </div>
@@ -160,7 +160,7 @@
       <button type="button" class="btn" id="nextq" hidden>下一題</button>
     </div>
   </div>
-  <footer>語音辨識實驗版 build 2026-12-03 11:03(ASR),只給測試使用。</footer>
+  <footer>語音辨識實驗版 build 2026-12-03 11:16(ASR),只給測試使用。</footer>
 </div>
 <script>
 // ===== 唱名唱回去:音高追蹤、切音、相對音高評分(純函式,可在 node 測試)=====
@@ -975,8 +975,8 @@ function drawChart(A, exp) {
   const lo = Math.min(...exp) - 2, hi = Math.max(...exp) + 2; const y = v => H - 12 - (v - lo) / (hi - lo) * (H - 24); const x = i => 24 + (i + 0.5) * (W - 36) / N;
   ctx.strokeStyle = '#38505c'; ctx.lineWidth = 1; [0, 2, 4, 5, 7, 9, 11, 12].forEach(s => { if (s >= lo && s <= hi) { ctx.beginPath(); ctx.moveTo(24, y(s)); ctx.lineTo(W - 4, y(s)); ctx.stroke(); } });
   ctx.fillStyle = '#8FA3A0'; ctx.font = '11px sans-serif'; ctx.fillText('正確', 2, 12);
-  exp.forEach((e, i) => { ctx.fillStyle = 'rgba(47,191,170,0.18)'; ctx.fillRect(x(i) - 15, y(e + 0.5), 30, y(e - 0.5) - y(e + 0.5)); }); // 及格範圍淡色帶(±0.5 半音):先畫,橫槓和點蓋在上面
-  exp.forEach((e, i) => { ctx.fillStyle = '#2FBFAA'; ctx.fillRect(x(i) - 15, y(e) - 3, 30, 6); });
+  exp.forEach((e, i) => { ctx.fillStyle = 'rgba(47,191,170,0.28)'; ctx.fillRect(x(i) - 15, y(e + 0.5), 30, y(e - 0.5) - y(e + 0.5)); }); // 及格範圍淡色帶(±0.5 半音):先畫,只出現在橫線上下方;點蓋在上面
+  exp.forEach((e, i) => { ctx.fillStyle = '#2FBFAA'; ctx.fillRect(x(i) - 15, y(e) - 1, 30, 2); }); // 目標音橫線:細線,讓淡色帶在上下方看得清楚
   const bdc = SB.betweenDiag(A.g, exp);
   Object.keys(bdc.byTarget).forEach(m => { const q = bdc.byTarget[m]; ctx.fillStyle = '#E2685A'; ctx.beginPath(); ctx.arc(x(+m), y(exp[+m] + q.devM), 7, 0, 7); ctx.fill(); });
   A.g.notes.forEach((nn, i) => { if (nn.missing) return; const rel = exp[i] + nn.err; ctx.fillStyle = nn.ok ? '#33D17A' : '#E2685A'; ctx.beginPath(); ctx.arc(x(i), y(rel), 7, 0, 7); ctx.fill(); });

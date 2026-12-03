@@ -107,13 +107,13 @@
     <div id="ccZh">
     <div class="note">畫面給你一串唱名(例如 do mi sol do sol mi do),你把它唱出來。音高與評分都在你的手機或電腦裡處理。重點是音與音之間的距離對不對:以你唱的第一個音當作基準,後面每個音和它的距離要符合唱名。</div>
     <div class="note">所以你可以用自己舒服的高度唱,整句高一點或低一個八度都算對。每次唱完都會告訴你哪些音唱準了。沒有及格線,唱得好會慶祝,沒唱好也會告訴你哪裡可以再調整。</div>
-    <div class="note">怎麼唱:按「🎤 開始唱」,把唱名從左到右唱完,按「唱完了」。每個音大約唱半秒到一秒最穩。結果頁裡,綠點是唱準的音,紅點是偏了的音,旁邊標出高了或低了多少(單位是「半音」,0.5 以內算準);圖上每個音橫線的上下方有淡色帶,就是這個及格範圍;整句慢慢漂移時,帶外也可能是綠的。「聽我唱的」回放自己的錄音,「聽示範」聽正確唱法,有唱錯的音時,「聽錯的音比較」會先播你唱的、再播示範,讓你對照。</div>
+    <div class="note">怎麼唱:按「🎤 開始唱」,把唱名從左到右唱完,按「唱完了」。每個音唱慢一點、大約半秒到一秒,唱太快會抓不到。結果頁裡,綠點是唱準的音,紅點是偏了的音,旁邊標出高了或低了多少(單位是「半音」,0.5 以內算準);圖上每個音橫線的上下方有淡色帶,就是這個及格範圍;整句慢慢漂移時,帶外也可能是綠的。「聽我唱的」回放自己的錄音,「聽示範」聽正確唱法,有唱錯的音時,「聽錯的音比較」會先播你唱的、再播示範,讓你對照。</div>
     <div class="note">這個實驗頁會用瀏覽器內建的語音辨識來數你唱了幾個唱名,你唱的聲音可能會送到瀏覽器的辨識服務(iPhone Safari 是 Apple、Chrome 是 Google);辨識不到或不支援時,就只用本機偵測。</div>
     <div class="note">規則:每題七個音,唱名不出 do re mi fa sol la ti。以你唱的第一個音為基準,整句唱高唱低、或差一個八度,都算對。太小聲或太短的音會聽不到,當作沒唱;一口氣連著唱、音與音之間不滑過去,辨識最準。電腦版練習時麥克風會保持開著,離開本頁就關閉。</div>
     </div>
     <div id="ccEn" hidden>
     <div class="note" lang="en">What this page trains: What this page trains: sight-singing with movable-do solfege. The screen shows a row of syllables, for example do mi sol do sol mi do, and you sing them out loud. Pitch and scoring are handled on your own phone or computer. What counts is the distance between notes: your first sung note becomes the reference, and every later note must land at the right interval from it. Singing the whole row higher, lower, or in another octave is all correct.</div>
-    <div class="note" lang="en">How to sing: tap「🎤 開始唱」(Start), sing the syllables left to right, then tap「唱完了」(Done). Holding each note for about half a second to one second works best. In the result, green dots are notes in tune and red dots are off, labeled with how high or low in semitones (within 0.5 counts as in tune); the light band just above and below each note's line marks that in-tune range, and when the whole phrase drifts gradually, a green dot can also fall outside the band.「聽我唱的」replays your recording,「聽示範」plays the model, and when a note is off,「聽錯的音比較」plays your note and then the model so you can compare.</div>
+    <div class="note" lang="en">How to sing: tap「🎤 開始唱」(Start), sing the syllables left to right, then tap「唱完了」(Done). Sing slowly: holding each note for about half a second to one second works best; fast singing is easy to miss. In the result, green dots are notes in tune and red dots are off, labeled with how high or low in semitones (within 0.5 counts as in tune); the light band just above and below each note's line marks that in-tune range, and when the whole phrase drifts gradually, a green dot can also fall outside the band.「聽我唱的」replays your recording,「聽示範」plays the model, and when a note is off,「聽錯的音比較」plays your note and then the model so you can compare.</div>
     <div class="note" lang="en">Rules: seven notes per round, using only do re mi fa sol la ti. Notes sung too quietly or too short may not be picked up and count as not sung. Singing in one breath without sliding between notes gives the best detection. On desktop the mic stays on while you practice and turns off when you leave this page.</div>
     <div class="note" lang="en">This test page uses your browser's built-in speech recognition to count how many syllables you sang, so your singing may be sent to the browser's recognition service (Apple on iPhone Safari, Google on Chrome); if recognition is unsupported or fails, only the on-device detector is used.</div>
     </div>
@@ -160,7 +160,7 @@
       <button type="button" class="btn" id="nextq" hidden>下一題</button>
     </div>
   </div>
-  <footer>語音辨識實驗版 build 2026-12-03 11:16(ASR),只給測試使用。</footer>
+  <footer>語音辨識實驗版 build 2026-12-03 15:17(ASR+逐音唱名比對),只給測試使用。</footer>
 </div>
 <script>
 // ===== 唱名唱回去:音高追蹤、切音、相對音高評分(純函式,可在 node 測試)=====
@@ -558,12 +558,16 @@ const SB = (function () {
     }
     out.sort((p, q) => p.t0 - q.t0); return { segs: out, added };
   }
-  // 唱名文字 -> 音節數:先轉小寫、去掉非字母、再貪婪比對(可處理 Doremifaso 這種黏在一起的字串,也收近音字如 ray/me/far/sew/see)
-  function countSolfege(text) {
+  // 唱名文字 -> 唱名序列:先轉小寫、去掉非字母、再貪婪比對(可處理 Doremifaso 這種黏在一起的字串,也收近音字如 ray/me/far/sew/see);近音字歸回標準唱名
+  function parseSolfegeSeq(text) {
     const t = String(text || '').toLowerCase().replace(/[^a-z\u4e00-\u9fff]/g, '');
     const re = /sol|soul|sew|soh|so|dory|doe|dough|do|ray|rey|re|ri|mee|mi|me|far|fah|fa|lah|la|tea|ti|si|see|多|都|瑞|銳|來|米|咪|發|法|梭|嗖|索|所|唆|拉|西|踢|提/g;
-    const m = t.match(re); return m ? m.length : 0;
+    const m = t.match(re); if (!m) return [];
+    const C = { soul: 'sol', sew: 'sol', soh: 'sol', so: 'sol', dory: 'do', doe: 'do', dough: 'do', ray: 're', rey: 're', ri: 're', mee: 'mi', me: 'mi', far: 'fa', fah: 'fa', lah: 'la', tea: 'ti', si: 'ti', see: 'ti', '多': 'do', '都': 'do', '瑞': 're', '銳': 're', '來': 'la', '米': 'mi', '咪': 'mi', '發': 'fa', '法': 'fa', '梭': 'sol', '嗖': 'sol', '索': 'sol', '所': 'sol', '唆': 'sol', '拉': 'la', '西': 'ti', '踢': 'ti', '提': 'ti' };
+    return m.map(w => C[w] || w);
   }
+  // 唱名文字 -> 音節數
+  function countSolfege(text) { return parseSolfegeSeq(text).length; }
   function analyze(x, sr, exp, opt) {
     const tr = track(x, sr, opt && opt.tone ? [opt.tone.t0, opt.tone.t1] : null);
     let mask = opt && opt.tone ? toneMask(tr, opt.tone) : null;
@@ -595,7 +599,7 @@ const SB = (function () {
     return { tr, raw, segs, g: g0, mask, quietAdded: fq.added, relaxed, leak, recovered: recov };
   }
   // 錄音中即時用:最近一幀是否有聲
-  return { track, segment, fillQuiet, countSolfege, cleanSegs, grade, analyze, toneMask, toMidi, fold12, median, missDiag, betweenDiag };
+  return { track, segment, fillQuiet, countSolfege, parseSolfegeSeq, cleanSegs, grade, analyze, toneMask, toMidi, fold12, median, missDiag, betweenDiag };
 })();
 
 
@@ -897,7 +901,7 @@ function finish(r) {
   let n2 = 0; r.chunks.forEach(a => n2 += a.length); const x = new Float32Array(n2); let p = 0; r.chunks.forEach(a => { x.set(a, p); p += a.length; });
   const exp = cur.o.map(o => o - cur.o[0]);
   const tone = r.refT ? { m: r.refT.m, t0: r.perfToRec(r.refT.start), t1: r.perfToRec(r.refT.end()) + 0.25 } : null;
-  const asr = r.asr || { status: '無', text: '' }; asr.count = asr.text ? SB.countSolfege(asr.text) : -1;
+  const asr = r.asr || { status: '無', text: '' }; asr.count = asr.text ? SB.countSolfege(asr.text) : -1; asr.seq = asr.text ? SB.parseSolfegeSeq(asr.text) : [];
   const A = SB.analyze(x, r.sr, exp, Object.assign(tone ? { tone } : {}, asr.count >= 0 ? { asrCount: asr.count } : {}));
   window.__last = { A, cfgNow: Object.assign({}, cfg), doMidi, cur, x, xAll: x, sr: r.sr, info: r.info, anaS: x.length / r.sr, refDbg: r.refDbg, asr };
   show(A, exp); buildDebug();
@@ -914,16 +918,25 @@ function show(A, exp) {
     $('verdict').innerHTML = '<b>這次沒聽到唱的聲音。</b>靠近麥克風一點、再大聲一點,按「再唱一次」試試。';
     $('refnote').textContent = ''; $('again').hidden = false; $('nextq').hidden = false; $('chart').hidden = true; $('listenrow').hidden = false; $('demo').hidden = false; $('playcmp').hidden = true; $('cmpinfo').hidden = true; setStatus('沒收到聲音,再來一次。'); return;
   }
-  if (g.allOk) {
+  const heardSeq = (window.__last && window.__last.asr && window.__last.asr.seq) || [];
+  const expSeq = cur.o.map(sylOf);
+  const sylMM = []; // 逐音比對:只有剛好聽清每個音(數量相同)才比;聽不清、數不清的絕不判錯
+  if (heardSeq.length === expSeq.length) heardSeq.forEach((h, i) => { if (h !== expSeq[i]) sylMM.push('第 ' + (i + 1) + ' 個音:題目 ' + expSeq[i] + '、聽到 ' + h); });
+  const sylMismatch = sylMM.length > 0;
+  const sylLine = '唱名跟題目不一樣:' + sylMM.slice(0, 4).join(';') + (sylMM.length > 4 ? ' 等 ' + sylMM.length + ' 個' : '') + '。';
+  if (g.allOk && !sylMismatch) {
     const praise = ['🎉 全對!音與音的距離都很準。', '🎉 太棒了,每個音都唱在對的位置!', '🎉 全部唱對了,耳朵和聲音配合得很好。'][Math.floor(Math.random() * 3)];
     lines.push('<span class="tok"><b>' + praise + '</b></span>');
     celebrate();
+  } else if (g.allOk && sylMismatch) {
+    lines.push('<span class="tok"><b>音高都對!</b>不過' + sylLine + '唱名再注意一下喔。</span>');
   } else {
     if (okN === N) lines.push('<b>你唱的每個音都在對的位置。</b>');
+    if (sylMismatch) lines.push('另外,' + sylLine);
     else lines.push('<b>這次對了 ' + okN + ' / ' + N + ' 個音。</b>' + (okN * 2 >= N ? '大部分已經抓到了,' : (okN > 0 ? '有抓到幾個了,' : '')) + '再唱一次會更好。');
     const cueTip = window.__last.cfgNow.ref !== 'none' ? '聽完參考音、看到「請唱!」再開始唱。' : '';
-    if (okN === N) {} else if (A.g.count + bd.n >= N && bd.n > 0) {} else if (A.g.count <= N - 2) lines.push('我只聽到 ' + A.g.count + ' 個音,應該唱 ' + N + ' 個。可能有些音太小聲沒收到(尤其是低音),靠近麥克風一點、整句用差不多的音量唱。' + cueTip)
-    else if (A.g.count < N) lines.push('我只聽到 ' + A.g.count + ' 個音,應該唱 ' + N + ' 個。每個唱名之間稍微分開、每個音唱穩一點。' + cueTip);
+    if (okN === N) {} else if (A.g.count + bd.n >= N && bd.n > 0) {} else if (A.g.count <= N - 2) lines.push('我只聽到 ' + A.g.count + ' 個音,應該唱 ' + N + ' 個。可能有些音太小聲沒收到(尤其是低音),靠近麥克風一點、每個音唱慢一點、整句用差不多的音量唱。' + cueTip)
+    else if (A.g.count < N) lines.push('我只聽到 ' + A.g.count + ' 個音,應該唱 ' + N + ' 個。每個音唱慢一點、唱名之間稍微分開、每個音唱穩一點會聽得更清楚。' + cueTip);
     else if (g.extra > 0 && !md.suppressExtra) lines.push('我聽到 ' + A.g.count + ' 個音,多了 ' + g.extra + ' 個。每個音唱穩、不要滑來滑去。');
     notes.filter(n => !n.ok && !n.missing && isFinite(n.err) && !ambSet[n.i]).slice(0, 3).forEach(n => {
       lines.push('第 ' + (n.i + 1) + ' 個音 ' + sylOf(cur.o[n.i]) + ':比正確的位置' + (n.err > 0 ? '高' : '低') + '了 ' + f1(Math.abs(n.errAdj)) + ' 個半音。');
@@ -1057,7 +1070,7 @@ function buildDebug() {
   if (L.cfgNow.ref !== 'none') t.push('參考音: ' + (L.refDbg && L.refDbg.ok ? '已播出(點擊後 ' + L.refDbg.lag + 'ms 開始)' : '播不出來') + (A.mask ? ' · 遮蔽錄音 ' + f2(A.mask.t0) + '~' + f2(A.mask.t1) + ' 秒' : ' · 錄音中未發現參考音,未遮蔽'));
   const st = L.info.settings || {}; t.push('麥克風設定 EC=' + st.echoCancellation + ' NS=' + st.noiseSuppression + ' AGC=' + st.autoGainControl + ' rate=' + st.sampleRate);
   const vf = A.tr.fr.filter(a => a.v).length; t.push('音高幀 ' + A.tr.fr.length + ' 有聲 ' + vf + ' (' + Math.round(100 * vf / Math.max(1, A.tr.fr.length)) + '%) · 能量門檻 ' + f2(A.tr.gate * 1000) + '‰');
-  { const q = L.asr || {}; t.push('語音辨識: ' + (q.status || '-') + ' · 文字「' + (q.text || '') + '」· 唱名數 ' + (q.count >= 0 ? q.count : '-') + ' · 題目 ' + L.cur.o.length + ' · 偵測段數 ' + A.segs.length + (A.relaxed ? ' · 已用辨識數放寬補收' : '') + (A.quietAdded && A.quietAdded.length ? ' · 補收 ' + A.quietAdded.length : '')); }
+  { const q = L.asr || {}; t.push('語音辨識: ' + (q.status || '-') + ' · 文字「' + (q.text || '') + '」· 序列「' + ((q.seq || []).join(' ')) + '」· 唱名數 ' + (q.count >= 0 ? q.count : '-') + ' · 題目 ' + L.cur.o.length + ' · 偵測段數 ' + A.segs.length + (A.relaxed ? ' · 已用辨識數放寬補收' : '') + (A.quietAdded && A.quietAdded.length ? ' · 補收 ' + A.quietAdded.length : '')); }
   t.push('題目 ' + L.cur.o.map(sylOf).join(' ') + ' · 期待(相對第一音半音) ' + exp.join(' '));
   t.push('偵測到 ' + A.segs.length + ' 個音(原始切出 ' + A.raw.length + ' 段);基準 do=' + f2(g.base) + ' MIDI' + (g.firstBase ? '(第一個音)' : '(以最吻合的音推算)') + ',漂移 ' + f2(g.slope) + '/音');
   t.push('#  時間(s)   MIDI   對基準  音量‰  對應題目  誤差');

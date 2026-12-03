@@ -148,6 +148,7 @@
       <div class="cap" id="refnote"></div>
     </div>
     <canvas id="chart" hidden></canvas>
+    <div class="cap" id="chartcap" hidden>灰線＝音高刻度(像五線譜的線);短亮線＝每個音的正確音高;色塊＝這個音可偏高偏低的範圍(±0.5 半音),點在色塊內算準(綠),在色塊外算不準(紅)。整句慢慢偏高或偏低時判定會放寬,綠點也可能落在色塊外。<br><span style="color:#8FA3A0">Gray lines are the pitch grid, like staff lines. Each short bright line is a note's exact pitch. The band shows how far above or below a note still counts (±0.5 semitone): a dot inside the band is in tune (green), outside is off (red). If the whole phrase drifts gradually, scoring is lenient, so a green dot can sit outside the band.</span></div>
     <details id="dbg" hidden style="margin:8px 0"><summary style="cursor:pointer;color:var(--muted);font-size:13px">除錯資訊(有問題時截圖給我們)</summary><pre id="dbgtxt" style="white-space:pre-wrap;word-break:break-all;font-size:11px;color:#cfe0dd;background:#1a2a32;border-radius:8px;padding:8px;margin:6px 0"></pre><div class="controls"><button type="button" class="btn" id="cpdbg" style="font-size:13px;padding:5px 10px">複製這些資訊</button><a class="btn" id="dlwav" style="font-size:13px;padding:5px 10px;text-decoration:none">下載這次錄音(wav)</a></div></details>
     <div class="controls" id="listenrow" hidden>
       <button type="button" class="btn" id="playmine">🔊 聽我唱的</button>
@@ -160,7 +161,7 @@
       <button type="button" class="btn" id="nextq" hidden>下一題</button>
     </div>
   </div>
-  <footer>語音辨識實驗版 build 2026-12-03 15:17(ASR+逐音唱名比對),只給測試使用。</footer>
+  <footer>語音辨識實驗版 build 2026-12-03 15:36(ASR+逐音唱名比對+圖唱名標示),只給測試使用。</footer>
 </div>
 <script>
 // ===== 唱名唱回去:音高追蹤、切音、相對音高評分(純函式,可在 node 測試)=====
@@ -769,7 +770,7 @@ function newQ() {
   cur = nextPhrase(); pickDo(); stopRec(true);
   const sy = $('sylrow'); sy.innerHTML = '';
   cur.o.forEach((o, i) => { const d = document.createElement('div'); d.className = 'syl'; d.id = 'sy' + i; d.innerHTML = chipHtml(o); sy.appendChild(d); });
-  $('result').hidden = true; $('chart').hidden = true; $('again').hidden = true; $('nextq').hidden = true; $('listenrow').hidden = true; $('playcmp').hidden = true; $('cmpinfo').hidden = true; $('stopbtn').hidden = true; $('micmsg').hidden = true;
+  $('result').hidden = true; $('chart').hidden = true; $('chartcap').hidden = true; $('again').hidden = true; $('nextq').hidden = true; $('listenrow').hidden = true; $('playcmp').hidden = true; $('cmpinfo').hidden = true; $('stopbtn').hidden = true; $('micmsg').hidden = true;
   $('go').hidden = false; $('go').disabled = false; setStatus('準備好了就按下面的大按鈕,然後把上面的唱名唱出來。');
 }
 function setStatus(t) { $('status').textContent = t; }
@@ -823,7 +824,7 @@ async function getMic() {
   catch (e) { if (e && e.name === 'OverconstrainedError') return await md.getUserMedia({ audio: true }); throw e; }
 }
 $('go').onclick = async () => {
-  if (busy || !cur) return; busy = true; $('go').disabled = true; $('micmsg').hidden = true; $('result').hidden = true; $('chart').hidden = true;
+  if (busy || !cur) return; busy = true; $('go').disabled = true; $('micmsg').hidden = true; $('result').hidden = true; $('chart').hidden = true; $('chartcap').hidden = true;
   document.querySelectorAll('.syl').forEach(d => d.className = 'syl');
   const tClk = performance.now();
   // 1) 參考音:iOS 先於麥克風用 <audio> 播出(靜音鍵不擋;也不會被 iOS 聽筒模式吃掉);桌機等麥克風開好再播(第 3 步),增益趁播音時暖機
@@ -916,7 +917,7 @@ function show(A, exp) {
   const ambSet = {}; Object.keys(bd.byTarget).forEach(m => { ambSet[m] = 1; ambSet[bd.byTarget[m].b] = 1; });
   if (!A.segs.length) {
     $('verdict').innerHTML = '<b>這次沒聽到唱的聲音。</b>靠近麥克風一點、再大聲一點,按「再唱一次」試試。';
-    $('refnote').textContent = ''; $('again').hidden = false; $('nextq').hidden = false; $('chart').hidden = true; $('listenrow').hidden = false; $('demo').hidden = false; $('playcmp').hidden = true; $('cmpinfo').hidden = true; setStatus('沒收到聲音,再來一次。'); return;
+    $('refnote').textContent = ''; $('again').hidden = false; $('nextq').hidden = false; $('chart').hidden = true; $('chartcap').hidden = true; $('listenrow').hidden = false; $('demo').hidden = false; $('playcmp').hidden = true; $('cmpinfo').hidden = true; setStatus('沒收到聲音,再來一次。'); return;
   }
   const heardSeq = (window.__last && window.__last.asr && window.__last.asr.seq) || [];
   const expSeq = cur.o.map(sylOf);
@@ -983,18 +984,20 @@ function show(A, exp) {
   drawChart(A, exp);
 }
 function drawChart(A, exp) {
-  const cv = $('chart'); cv.hidden = false; const W = cv.width = Math.min(600, cv.parentElement.clientWidth - 8), H = cv.height = 150; const ctx = cv.getContext('2d');
+  const cv = $('chart'); cv.hidden = false; $('chartcap').hidden = false; const W = cv.width = Math.min(600, cv.parentElement.clientWidth - 8), H = cv.height = 150; const ctx = cv.getContext('2d');
   ctx.clearRect(0, 0, W, H); const N = exp.length, base = A.g.base;
-  const lo = Math.min(...exp) - 2, hi = Math.max(...exp) + 2; const y = v => H - 12 - (v - lo) / (hi - lo) * (H - 24); const x = i => 24 + (i + 0.5) * (W - 36) / N;
-  ctx.strokeStyle = '#38505c'; ctx.lineWidth = 1; [0, 2, 4, 5, 7, 9, 11, 12].forEach(s => { if (s >= lo && s <= hi) { ctx.beginPath(); ctx.moveTo(24, y(s)); ctx.lineTo(W - 4, y(s)); ctx.stroke(); } });
-  ctx.fillStyle = '#8FA3A0'; ctx.font = '11px sans-serif'; ctx.fillText('正確', 2, 12);
-  exp.forEach((e, i) => { ctx.fillStyle = 'rgba(47,191,170,0.28)'; ctx.fillRect(x(i) - 15, y(e + 0.5), 30, y(e - 0.5) - y(e + 0.5)); }); // 及格範圍淡色帶(±0.5 半音):先畫,只出現在橫線上下方;點蓋在上面
-  exp.forEach((e, i) => { ctx.fillStyle = '#2FBFAA'; ctx.fillRect(x(i) - 15, y(e) - 1, 30, 2); }); // 目標音橫線:細線,讓淡色帶在上下方看得清楚
+  const lo = Math.min(...exp) - 2, hi = Math.max(...exp) + 2; const y = v => H - 12 - (v - lo) / (hi - lo) * (H - 24); const x = i => 44 + (i + 0.5) * (W - 56) / N;
+  ctx.strokeStyle = '#38505c'; ctx.lineWidth = 1; [0, 2, 4, 5, 7, 9, 11, 12].forEach(s => { if (s >= lo && s <= hi) { ctx.beginPath(); ctx.moveTo(44, y(s)); ctx.lineTo(W - 4, y(s)); ctx.stroke(); } });
+  ctx.fillStyle = '#8FA3A0'; ctx.font = '11px sans-serif'; ctx.fillText('正確', 44, 12);
+  exp.forEach((e, i) => { ctx.fillStyle = 'rgba(47,191,170,0.55)'; ctx.fillRect(x(i) - 15, y(e + 0.5), 30, y(e - 0.5) - y(e + 0.5)); }); // 及格範圍色塊(±0.5 半音):先畫,只出現在橫線上下方;點蓋在上面
+  exp.forEach((e, i) => { ctx.fillStyle = '#2FBFAA'; ctx.fillRect(x(i) - 15, y(e) - 1, 30, 2); }); // 目標音橫線:細線,讓色塊在上下方看得清楚
+  const seenL = {}; ctx.font = 'bold 12px sans-serif';
+  if (typeof cur !== 'undefined' && cur && cur.o) exp.forEach((e, i) => { if (seenL[e]) return; seenL[e] = 1; ctx.fillStyle = '#cfe0dd'; ctx.fillText(sylOf(cur.o[i]), 6, y(e) + 4); }); // 每條目標線左邊標唱名(同音高只標一次)
   const bdc = SB.betweenDiag(A.g, exp);
   Object.keys(bdc.byTarget).forEach(m => { const q = bdc.byTarget[m]; ctx.fillStyle = '#E2685A'; ctx.beginPath(); ctx.arc(x(+m), y(exp[+m] + q.devM), 7, 0, 7); ctx.fill(); });
   A.g.notes.forEach((nn, i) => { if (nn.missing) return; const rel = exp[i] + nn.err; ctx.fillStyle = nn.ok ? '#33D17A' : '#E2685A'; ctx.beginPath(); ctx.arc(x(i), y(rel), 7, 0, 7); ctx.fill(); });
 }
-$('again').onclick = () => { stopRef(); $('result').hidden = true; $('chart').hidden = true; $('again').hidden = true; $('nextq').hidden = true; $('listenrow').hidden = true; $('playcmp').hidden = true; $('cmpinfo').hidden = true; document.querySelectorAll('.syl').forEach(d => d.className = 'syl'); $('go').hidden = false; $('go').disabled = false; setStatus('再按一次開始,把上面的唱名唱出來。'); };
+$('again').onclick = () => { stopRef(); $('result').hidden = true; $('chart').hidden = true; $('chartcap').hidden = true; $('again').hidden = true; $('nextq').hidden = true; $('listenrow').hidden = true; $('playcmp').hidden = true; $('cmpinfo').hidden = true; document.querySelectorAll('.syl').forEach(d => d.className = 'syl'); $('go').hidden = false; $('go').disabled = false; setStatus('再按一次開始,把上面的唱名唱出來。'); };
 $('nextq').onclick = () => newQ();
 $('demo').onclick = () => {
   const L = window.__last; // 以學員自己的 do 播(還沒唱過就用題目的 do)

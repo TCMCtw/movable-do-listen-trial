@@ -161,7 +161,7 @@
       <button type="button" class="btn" id="nextq" hidden>下一題</button>
     </div>
   </div>
-  <footer>語音辨識實驗版 build 2026-12-03 16:25(ASR+逐音唱名比對+圖唱名標示+同音連唱切分/句首爬音不計),只給測試使用。</footer>
+  <footer>語音辨識實驗版 build 2026-12-03 16:50(ASR+逐音唱名比對+圖唱名標示+同音連唱切分/句首爬音不計+吵環境門檻上限/麥克風啟動重試),只給測試使用。</footer>
 </div>
 <script>
 // ===== 唱名唱回去:音高追蹤、切音、相對音高評分(純函式,可在 node 測試)=====
@@ -207,7 +207,7 @@ const SB = (function () {
     const rs = (stat.length ? stat : fr).map(f => f.rms).sort((a, b) => a - b); const p90 = rs[Math.floor(rs.length * 0.9)] || 0;
     // 底噪:最安靜 20% 幀的中位數;門檻跟著底噪與唱的音量走,輕聲的低音也收得到
     const nf = rs[Math.floor(rs.length * 0.1)] || 0;
-    const gate = Math.max(0.0003, 3 * nf);
+    const gate = Math.max(0.0003, Math.min(3 * nf, 0.3 * p90)); // 上限跟著最響內容(歌聲)走:車內等持續大聲噪音會把底噪墊高,不設上限歌聲全被門檻吃掉(Ray 12-03 iPhone 車上案)
     fr.forEach(f => { f.v = f.rms >= gate && isFinite(f.m) && f.cl >= (f.rms < 0.003 ? 0.9 : f.rms < 0.01 ? 0.8 : 0.7); });
     return { fr, gate, hopS: hop / sr };
   }
@@ -840,6 +840,8 @@ function micFail(e) {
 }
 function streamDead(st) { return !st || !st.getAudioTracks().length || !st.getAudioTracks().some(t => t.readyState === 'live' && !t.muted); } // 閒置後瀏覽器會把 track 靜音或結束:readyState live 但 muted 的串流收到的是無聲
 function dropWarm() { if (warmStream) { try { warmStream.getTracks().forEach(t => t.stop()); } catch (e) {} warmStream = null; } }
+let micFailLog = []; // 最近幾次麥克風啟動失敗的現場(除錯資訊用;失敗時沒有分析結果,沒有這個就看不到失敗原因)
+function showMicFailDebug() { const t = ['裝置: ' + navigator.userAgent.replace(/\s+/g, ' ').slice(0, 120), '麥克風啟動失敗紀錄(最多 5 筆):'].concat(micFailLog.map(s => '  ' + s)); dbgData = t.join('\n'); $('dbgtxt').textContent = dbgData; $('dbg').hidden = false; }
 async function getMic() {
   if (warmStream) { if (!streamDead(warmStream)) return warmStream; dropWarm(); } // 重用常開麥克風(桌機);死了就重開
   const md = navigator.mediaDevices; if (!md || !md.getUserMedia) throw { name: 'NoMD' };
@@ -861,10 +863,9 @@ $('go').onclick = async () => {
   let stream; try { stream = await getMic(); } catch (e) { stopRef(); micFail(e); return; }
   const c = audioCtx();
   if (c.state !== 'running') { try { await c.resume(); } catch (e) {} } // 閒置後 AudioContext 可能被系統暫停(iOS interrupted 也算)
-  const src = c.createMediaStreamSource(stream), node = c.createScriptProcessor(4096, 1, 1);
   const chunks = []; let recOn = false, started = false, lastVoice = 0, peak = 0, thr = 0.02, firstCb = 0, noiseMin = 1, noiseN = 0;
   const gain = c.createGain(); gain.gain.value = 0;
-  node.onaudioprocess = ev => {
+  const onPcm = ev => {
     const x = ev.inputBuffer.getChannelData(0); const now = performance.now();
     if (!firstCb) firstCb = now;
     chunks.push(new Float32Array(x));
@@ -876,20 +877,33 @@ $('go').onclick = async () => {
     if (rms > thr) { lastVoice = now; if (!started) { started = true; $('status').classList.remove('cue'); setStatus('在聽你唱…唱完會自己停,也可以按「唱完了」。'); } }
     else if (started && now - lastVoice > 1800 && rms < Math.max(thr, 0.15 * peak)) stopRec(false);
   };
+  let src = c.createMediaStreamSource(stream), node = c.createScriptProcessor(4096, 1, 1);
+  node.onaudioprocess = onPcm;
   src.connect(node); node.connect(gain); gain.connect(c.destination);
   rec = { stream, src, node, chunks, sr: c.sampleRate, timers: [], refT: null, refDbg: null, perfToRec: null, info: { settings: (stream.getAudioTracks()[0] && stream.getAudioTracks()[0].getSettings) ? stream.getAudioTracks()[0].getSettings() : {}, ctxState: c.state, refMode: cfg.ref } };
   rec.asr = startAsr();
   // 2) 等第一個錄音 callback,之後才能把播放事件的時間換算成錄音時間
-  const tCb = performance.now();
-  await new Promise(r2 => { const iv = setInterval(() => { if (firstCb || performance.now() - tCb > 2000) { clearInterval(iv); r2(); } }, 25); });
-  if (!firstCb && c.state !== 'running') { try { await c.resume(); } catch (e) {} await new Promise(r2 => { const t2 = performance.now(); const iv = setInterval(() => { if (firstCb || performance.now() - t2 > 1500) { clearInterval(iv); r2(); } }, 25); }); } // 第一次沒等到多半是 context 還在睡,resume 後再等一次
-  if (!firstCb) { // 錄音管線真的沒反應:清掉重來,請使用者再按一次
+  // iOS 從播放切到錄音 session 會把 AudioContext 暫停且非同步完成:等待時每 300ms 重試 resume(趁手勢鏈還活著);
+  // 6 秒沒等到就用同一條串流把圖形拆掉重建再等 3 秒,全都不行才請使用者再按一次。(Ray 12-03 iPhone 連按失敗案)
+  const waitCb = ms => new Promise(r2 => { const t0 = performance.now(); let lastTry = 0;
+    const iv = setInterval(() => {
+      if (firstCb || performance.now() - t0 > ms) { clearInterval(iv); r2(); return; }
+      if (c.state !== 'running' && performance.now() - lastTry > 300) { lastTry = performance.now(); try { const p = c.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+    }, 25); });
+  const slowT = setTimeout(() => { if (!firstCb) setStatus('正在喚醒麥克風…'); }, 2500);
+  await waitCb(6000);
+  if (!firstCb) { try { node.disconnect(); src.disconnect(); } catch (e) {} try { src = c.createMediaStreamSource(stream); node = c.createScriptProcessor(4096, 1, 1); node.onaudioprocess = onPcm; src.connect(node); node.connect(gain); rec.src = src; rec.node = node; } catch (e) {} await waitCb(3000); }
+  clearTimeout(slowT);
+  if (!firstCb) { // 錄音管線真的沒反應:記下現場、清掉重來,請使用者再按一次
+    micFailLog.push(new Date().toLocaleTimeString('zh-TW', { hour12: false }) + ' ctx=' + c.state + ' 音軌=' + (stream.getAudioTracks().map(t2 => t2.readyState + (t2.muted ? '/靜音' : '')).join(',') || '無') + ' 辨識=' + (rec && rec.asr ? rec.asr.status : '-'));
+    if (micFailLog.length > 5) micFailLog.shift();
     try { node.disconnect(); src.disconnect(); } catch (e) {}
     if (stream !== warmStream) { try { stream.getTracks().forEach(t => t.stop()); } catch (e) {} } else dropWarm();
     if (rec) { abortAsr(rec.asr); rec.timers.forEach(clearTimeout); rec = null; } // 關鍵:辨識還活著會一直佔住麥克風(iOS 橘點不滅),下一次開始就收不到聲音、陷入同一句提示的迴圈
     busy = false; $('go').disabled = false; $('go').hidden = false; $('micmsg').hidden = false;
-    $('micmsg').textContent = '麥克風閒置太久睡著了,已幫你重開。請再按一次開始。';
-    setStatus('麥克風剛剛沒有反應,已重新整理。請再按一次開始。');
+    $('micmsg').textContent = '麥克風啟動時被系統暫停了,已幫你重置。請再按一次開始。';
+    setStatus('麥克風剛剛啟動失敗,已重置。請再按一次開始。');
+    showMicFailDebug();
     return;
   }
   rec.perfToRec = p => (4096 + (p - firstCb) * c.sampleRate / 1000) / c.sampleRate;
@@ -1104,6 +1118,7 @@ function buildDebug() {
   A.segs.forEach((s, i) => { const n = asgOf[i]; t.push((i + 1) + '  ' + f2(s.t0) + '-' + f2(s.t1) + '  ' + f2(s.m) + '  ' + f2(s.m - g.base) + '  ' + f2(1000 * (s.rs && s.rs.length ? s.rs.reduce((a, b) => a + b, 0) / s.rs.length : NaN)) + '  ' + (n ? (n.i + 1) + ' ' + sylOf(L.cur.o[n.i]) : '(略過)') + '  ' + (n ? f2(n.err) + (n.ok ? ' ✓' : ' ✗') : '')); });
   const tr = A.tr.fr.filter((a, i) => i % 5 === 0).map(a => a.v ? a.m.toFixed(1) : '.').join(' ');
   t.push('音高軌跡(每 0.05 秒 MIDI,.=沒聲音): ' + tr);
+  if (micFailLog.length) { t.push('麥克風啟動失敗紀錄:'); micFailLog.forEach(s => t.push('  ' + s)); }
   dbgData = t.join('\n'); $('dbgtxt').textContent = dbgData; $('dbg').hidden = false;
   if (L.xAll && L.xAll.length) { const u = URL.createObjectURL(wavBlob(L.xAll, L.sr)); $('dlwav').href = u; $('dlwav').download = 'sing-back-' + Date.now() + '.wav'; }
 }

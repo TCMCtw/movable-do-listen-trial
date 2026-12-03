@@ -105,17 +105,17 @@
   <div class="card">
     <h2>這一頁練什麼<button id="langbtn" type="button">EN</button></h2>
     <div id="ccZh">
-    <div class="note">畫面給你一串唱名(例如 do mi sol do sol mi do),你把它唱出來。音高與評分都在你的手機或電腦裡處理。若你在下方勾選「語音辨識協助」,瀏覽器可能會把你唱的聲音送到它的語音辨識服務(用來數你唱了幾個唱名);不勾就完全不上傳。重點是音與音之間的距離對不對:以你唱的第一個音當作基準,後面每個音和它的距離要符合唱名。</div>
+    <div class="note">畫面給你一串唱名(例如 do mi sol do sol mi do),你把它唱出來。音高與評分都在你的手機或電腦裡處理。重點是音與音之間的距離對不對:以你唱的第一個音當作基準,後面每個音和它的距離要符合唱名。</div>
     <div class="note">所以你可以用自己舒服的高度唱,整句高一點或低一個八度都算對。每次唱完都會告訴你哪些音唱準了。沒有及格線,唱得好會慶祝,沒唱好也會告訴你哪裡可以再調整。</div>
     <div class="note">怎麼唱:按「🎤 開始唱」,把唱名從左到右唱完,按「唱完了」。每個音大約唱半秒到一秒最穩。結果頁裡,綠點是唱準的音,紅點是偏了的音,旁邊標出高了或低了多少(單位是「半音」,0.5 以內算準)。「聽我唱的」回放自己的錄音,「聽示範」聽正確唱法,有唱錯的音時,「聽錯的音比較」會先播你唱的、再播示範,讓你對照。</div>
-    <div class="note" style="color:#b3261e;font-weight:600">語音辨識實驗版:預設只在本機偵測、不上傳。<label style="display:block;margin-top:6px"><input type="checkbox" id="asrOpt"> 我同意開啟「語音辨識協助」:唱的聲音會送到瀏覽器內建的語音辨識服務(iPhone Safari 是 Apple、Chrome 是 Google)來數唱名。不勾就維持本機偵測。</label></div>
-    <div class="note" lang="en" style="color:#b3261e;font-weight:600">Speech-recognition experiment: by default everything stays on your device. Tick the box above to turn on "speech recognition assist": your singing is then sent to the browser's built-in speech recognition service (Apple on iPhone Safari, Google on Chrome) to count the syllables. Leave it unticked to stay local-only.</div>
-    <div class="note">規則:每題七個音,唱名不出 do re mi fa sol la ti。以你唱的第一個音為基準,整句唱高唱低、或差一個八度,都算對。太小聲或太短的音會聽不到,當作沒唱;一口氣連著唱、音與音之間不滑過去,辨識最準。電腦版練習時麥克風會保持開著,離開本頁就關閉;<b>只有勾選「語音辨識協助」時,聲音才會送到瀏覽器的語音辨識服務(iPhone Safari 是 Apple、Chrome 是 Google)來數唱名</b>;沒勾、不支援或失敗時只用本機偵測。</div>
+    <div class="note">這個實驗頁會用瀏覽器內建的語音辨識來數你唱了幾個唱名,你唱的聲音可能會送到瀏覽器的辨識服務(iPhone Safari 是 Apple、Chrome 是 Google);辨識不到或不支援時,就只用本機偵測。</div>
+    <div class="note">規則:每題七個音,唱名不出 do re mi fa sol la ti。以你唱的第一個音為基準,整句唱高唱低、或差一個八度,都算對。太小聲或太短的音會聽不到,當作沒唱;一口氣連著唱、音與音之間不滑過去,辨識最準。電腦版練習時麥克風會保持開著,離開本頁就關閉。</div>
     </div>
     <div id="ccEn" hidden>
-    <div class="note" lang="en">What this page trains: What this page trains: sight-singing with movable-do solfege. The screen shows a row of syllables, for example do mi sol do sol mi do, and you sing them out loud. Pitch and scoring are handled on your own phone or computer. If you tick the "speech recognition assist" box below, your browser may send your singing to its speech recognition service (to count the syllables you sang); if you leave it unticked, nothing is uploaded. What counts is the distance between notes: your first sung note becomes the reference, and every later note must land at the right interval from it. Singing the whole row higher, lower, or in another octave is all correct.</div>
+    <div class="note" lang="en">What this page trains: What this page trains: sight-singing with movable-do solfege. The screen shows a row of syllables, for example do mi sol do sol mi do, and you sing them out loud. Pitch and scoring are handled on your own phone or computer. What counts is the distance between notes: your first sung note becomes the reference, and every later note must land at the right interval from it. Singing the whole row higher, lower, or in another octave is all correct.</div>
     <div class="note" lang="en">How to sing: tap「🎤 開始唱」(Start), sing the syllables left to right, then tap「唱完了」(Done). Holding each note for about half a second to one second works best. In the result, green dots are notes in tune and red dots are off, labeled with how high or low in semitones (within 0.5 counts as in tune).「聽我唱的」replays your recording,「聽示範」plays the model, and when a note is off,「聽錯的音比較」plays your note and then the model so you can compare.</div>
-    <div class="note" lang="en">Rules: seven notes per round, using only do re mi fa sol la ti. Notes sung too quietly or too short may not be picked up and count as not sung. Singing in one breath without sliding between notes gives the best detection. On desktop the mic stays on while you practice and turns off when you leave this page; <b>your singing is sent to the browser's built-in speech recognition service (Apple on iPhone Safari, Google on Chrome) only if you tick the "speech recognition assist" box</b>; if it is unticked, unsupported or fails, only the on-device detector is used.</div>
+    <div class="note" lang="en">Rules: seven notes per round, using only do re mi fa sol la ti. Notes sung too quietly or too short may not be picked up and count as not sung. Singing in one breath without sliding between notes gives the best detection. On desktop the mic stays on while you practice and turns off when you leave this page.</div>
+    <div class="note" lang="en">This test page uses your browser's built-in speech recognition to count how many syllables you sang, so your singing may be sent to the browser's recognition service (Apple on iPhone Safari, Google on Chrome); if recognition is unsupported or fails, only the on-device detector is used.</div>
     </div>
   </div>
 
@@ -160,7 +160,7 @@
       <button type="button" class="btn" id="nextq" hidden>下一題</button>
     </div>
   </div>
-  <footer>語音辨識實驗版 build 2026-12-03 10:16(ASR),只給測試使用。音高與評分在本機處理;只有你勾選「語音辨識協助」時,聲音才會送到瀏覽器內建的語音辨識服務(iPhone Safari 是 Apple、Chrome 是 Google)。電腦版練習期間麥克風會保持開著,離開本頁就關閉。</footer>
+  <footer>語音辨識實驗版 build 2026-12-03 10:26(ASR),只給測試使用。</footer>
 </div>
 <script>
 // ===== 唱名唱回去:音高追蹤、切音、相對音高評分(純函式,可在 node 測試)=====
@@ -771,10 +771,8 @@ function newQ() {
 function setStatus(t) { $('status').textContent = t; }
 // ---- 錄音 ----
 // ---- 語音辨識(實驗):用瀏覽器內建 SpeechRecognition 數唱名;不支援/失敗就當沒有 ----
-function asrAllowed() { try { return !!($('asrOpt') && $('asrOpt').checked); } catch (e) { return false; } }
 function startAsr() {
   const o = { on: false, text: '', count: -1, status: '不支援', ended: true, r: null, t0: performance.now() };
-  if (!asrAllowed()) { o.status = '未開啟(僅本機偵測,聲音不上傳)'; return o; }
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) return o;
   if (/Line\//i.test(navigator.userAgent)) { o.status = 'LINE 內建瀏覽器:略過'; return o; }
@@ -1040,7 +1038,6 @@ function celebrate() {
   setTimeout(() => box.remove(), 2800);
 }
 renderCfg(); if (cfg.voice && cfg.ref) newQ();
-try { const ao = $('asrOpt'); if (ao) { ao.checked = localStorage.getItem('sbAsrOpt') === '1'; ao.onchange = () => { try { localStorage.setItem('sbAsrOpt', ao.checked ? '1' : '0'); } catch (e) {} }; } } catch (e) {}
 
 // ---- 除錯資訊(可截圖/複製/下載錄音)----
 function wavBlob(x, sr) {

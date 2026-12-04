@@ -161,7 +161,7 @@
       <button type="button" class="btn" id="nextq" hidden>下一題</button>
     </div>
   </div>
-  <footer>語音辨識實驗版 build 2026-12-04 v11(下滑尾音不誤當下一音/句尾唱偏如實標示不缺音),只給測試使用。</footer>
+  <footer>語音辨識實驗版 build 2026-12-04 v12(全域對齊根本解:題目音數為強先驗,唱高唱低如實標,文字與圖同一份配對結果),只給測試使用。</footer>
 </div>
 <script>
 // ===== 唱名唱回去:音高追蹤、切音、相對音高評分(純函式,可在 node 測試)=====
@@ -348,7 +348,7 @@ const SB = (function () {
     while (s.length > expectedN) {
       const fe = fitErrs(s);
       let k = -1;
-      s.forEach((x, i) => { if (fe[i] > 0.75 && x.dur < 0.5 && (k < 0 || fe[i] > fe[k])) k = i; }); // 最不合目標的碎段先丟
+      s.forEach((x, i) => { if (fe[i] > 3.5 && x.dur < 0.5 && (k < 0 || fe[i] > fe[k])) k = i; }); // 與所有目標差 3.5 半音以上的碎段才是雜訊,先丟(真實但唱偏的音要留下如實配對)
       if (k < 0) { const vols = s.map(meanR).filter(v => v > 0); if (vols.length >= 3) { const mv = median(vols); s.forEach((x, i) => { const v = meanR(x); if (v > 0 && v < 0.4 * mv && (k < 0 || v < meanR(s[k]))) k = i; }); } } // 最小聲的假起音其次
       if (k < 0) { s.forEach((x, i) => { if (k < 0 || x.dur < s[k].dur) k = i; }); if (s[k].dur >= 0.3) break; } // 舊規則:丟最短(<0.3s)
       s.splice(k, 1);
@@ -389,9 +389,22 @@ const SB = (function () {
     return { notes, ok, tot, slope };
   }
   // 動態規劃對齊:把偵測到的音(可能多切、少切、前面混入參考音)對到題目的每個音
-  function align(ps, exp, base, tol, sk) {
+  // 基準選擇用的舊成本(飽和):找「多數音成群落在目標上」的移調,離群音留給誠實對齊如實標。
+  function alignSel(ps, exp, base, tol, sk) {
     const N = exp.length, M = ps.length, SKS = 0.6, SKN = 1.4; const skc = j => (sk && sk[j] != null) ? sk[j] : SKS;
     const mc = (i, j) => { const e = Math.abs(fold12(ps[j] - base - exp[i])); return Math.min(e, 1.2) + (e <= tol ? 0 : 0.5); };
+    return alignDP(ps, exp, base, mc, skc, SKN);
+  }
+  // 12-04 根本解(Ray:「找一個終極解決辦法」):題目音數 N 是強先驗,全域最佳對齊。
+  // 配對代價 = 偏差半音數(封頂 6,+0.3 若超出準確範圍)→「如實配對含偏低/偏高」是預設。
+  // 略過一段 2.2、缺一音 3.2(合計 5.4):段在題目音 ~3 半音內必配上(唱偏也如實標),更遠才算雜段/沒唱。
+  // 不再有便宜略過(小聲/滑音)——雜段該在 cleanSegs 處理,對齊只面對真段。
+  function align(ps, exp, base, tol) {
+    const mc = (i, j) => { const e = Math.abs(fold12(ps[j] - base - exp[i])); return Math.min(e, 6) + (e <= tol ? 0 : 0.3); };
+    return alignDP(ps, exp, base, mc, () => 2.2, 3.2);
+  }
+  function alignDP(ps, exp, base, mc, skc, SKN) {
+    const N = exp.length, M = ps.length;
     const dp = [], bk = [];
     for (let i = 0; i <= N; i++) { dp.push(new Array(M + 1).fill(Infinity)); bk.push(new Array(M + 1).fill(0)); }
     dp[0][0] = 0;
@@ -463,7 +476,7 @@ const SB = (function () {
     const medV = volsG.length >= 3 ? median(volsG) : 0;
     const quiet = segs.map(s2 => { const v = volOf(s2); return medV > 0 && v > 0 && v < 0.4 * medV; });
     const j0 = quiet[0] && quiet.indexOf(false) >= 0 ? quiet.indexOf(false) : 0;
-    // 很短、音高落在前後兩音之間的段多半是音與音之間的滑音,略過它的成本比較低
+    // 很短、音高落在前後兩音之間的段多半是滑音;小聲段多半是假起音 — 只在「選基準」時便宜略過(最終配對不用)
     const sk = segs.map((s, j) => { if (quiet[j]) return 0.05; if (s.dur > 0.16 || j === 0 || j === segs.length - 1) return null; const lo = Math.min(segs[j - 1].m, segs[j + 1].m) - 0.5, hi = Math.max(segs[j - 1].m, segs[j + 1].m) + 0.5; return (s.m >= lo && s.m <= hi) ? 0.15 : null; });
     const res = { n: segs.length, N, notes: [], allOk: false, slope: 0, count: segs.length, extra: 0, base: NaN, firstBase: false };
     if (!segs.length) return res;
@@ -472,47 +485,31 @@ const SB = (function () {
     const tried = {};
     for (let j = 0; j < ps.length; j++) { if (quiet[j]) continue; for (let i = 0; i < N; i++) {
       const base = ps[j] - exp[i]; const key = Math.round(fold12(base) * 20); if (tried[key]) continue; tried[key] = 1;
-      const a = align(ps, exp, base, tol, sk); const first = (j === j0 && i === 0);
+      const a = alignSel(ps, exp, base, tol, sk); const first = (j === j0 && i === 0);
       const score = a.cost - (first ? 0.15 : 0);
       if (!best || score < best.score) best = { score, base, a, first };
     } }
     const ev = evalAsg(ps, exp, best.base, best.a.asg, tol);
     // 有些情況第一個音當基準本身就全對,優先採用
-    const a0 = align(ps, exp, ps[j0] - exp[0], tol, sk), ev0 = evalAsg(ps, exp, ps[j0] - exp[0], a0.asg, tol);
+    const a0 = alignSel(ps, exp, ps[j0] - exp[0], tol, sk), ev0 = evalAsg(ps, exp, ps[j0] - exp[0], a0.asg, tol);
     const use = (ev0.ok >= ev.ok) ? { ev: ev0, base: ps[j0] - exp[0], asg: a0.asg } : { ev, base: best.base, asg: best.a.asg };
-    const asgF = fixRunMissing(use.asg.slice(), segs, exp);
-    // 句尾低音常唱得又輕又短還下滑:最後一個目標缺音、最後已配段之後恰有一個沒用到的段、且音高在 3.5 半音內,
-    // 與其說「沒抓到」(並憑多一個),不如配上去如實標「偏低/偏高 N 半音」。(Ray 12-04 iPhone do 沒抓到案)
-    if (N >= 2 && asgF[N - 1] < 0) {
-      // (a) 末目標缺音:最後已配段之後恰有一個未用段且音高在 3.5 半音內 → 配上,如實標偏差,不說沒抓到
-      const usedSet = {}; asgF.forEach(j => { if (j >= 0) usedSet[j] = 1; });
-      const usedArr = asgF.filter(j => j >= 0);
-      const lastUsed = usedArr.length ? Math.max.apply(null, usedArr) : -1;
-      const cand = []; for (let j = lastUsed + 1; j < segs.length; j++) if (!usedSet[j]) cand.push(j);
-      // 但若該段其實落在另一個目標音上(±0.9 半音),那是「唱偏到別的音」— 留給 missDiag 用已核准的說法解釋,不在這裡配
-      let landsElsewhere = false;
-      if (cand.length === 1) for (let k = 0; k < N - 1; k++) if (Math.abs(fold12(segs[cand[0]].m - use.base - exp[k])) <= 0.9) { landsElsewhere = true; break; }
-      if (cand.length === 1 && !landsElsewhere && Math.abs(fold12(segs[cand[0]].m - use.base - exp[N - 1])) <= 3.5) asgF[N - 1] = cand[0];
-    } else if (N >= 2) {
-      // (b) 末目標已配、但後面還有一段夠長的未用段:那段更像句尾的音。若它配末目標在 3.5 半音內,
-      // 且被頂替的段能補上一個缺音目標(3.5 半音內),就順移——五個聲段配五個音,不讓後段憑空頂替、前段無故缺音。
-      const s = asgF[N - 1];
-      const usedSet = {}; asgF.forEach(j => { if (j >= 0) usedSet[j] = 1; });
-      const cand = []; for (let j = s + 1; j < segs.length; j++) if (!usedSet[j]) cand.push(j);
-      if (cand.length === 1) {
-        const u = cand[0];
-        const eU = Math.abs(fold12(segs[u].m - use.base - exp[N - 1]));
-        // 尾段若其實是末目標唱得不錯的一次(≤1.2),或落在別的目標音上(±0.9),DP 的配法與 missDiag 的
-        // 「唱偏到別的音」說法不動(12-01 4:44 已核准);只有尾段跟末目標差得遠(1.2~3.5)又無別的歸屬,
-        // 才是「末音唱歪、中段被頂替」— 順移補回缺音。
-        let uLandsElsewhere = false;
-        for (let k = 0; k < N - 1; k++) if (Math.abs(fold12(segs[u].m - use.base - exp[k])) <= 0.9) { uLandsElsewhere = true; break; }
-        if (eU > 1.2 && eU <= 3.5 && !uLandsElsewhere && segs[u].dur >= 0.15) {
-          let tm = -1; for (let k = N - 2; k >= 0; k--) if (asgF[k] < 0) { tm = k; break; }
-          if (tm >= 0 && Math.abs(fold12(segs[s].m - use.base - exp[tm])) <= 3.5) { asgF[tm] = s; asgF[N - 1] = u; }
-        }
-      }
-    }
+    // 最終配對:基準沿用已核准的選擇,配對用誠實全域對齊(單一事實來源,無個案補丁)
+    const fin = align(ps, exp, use.base, tol);
+    const asgF = fixRunMissing(fin.asg.slice(), segs, exp);
+    // 唱偏落點(單一來源 = 本次配對,不再有 missDiag 另算):配上但偏差 >0.75 半音、且實測音高落在
+    // 另一個目標音 1.2 半音內 → 呈現附「音跑到(接近)X 的位置」;落點差距 >0.5 加「接近」。
+    const evTmp = evalAsg(ps, exp, use.base, asgF, tol);
+    const octs = evTmp.notes.filter(n2 => !n2.missing && n2.seg >= 0).map(n2 => Math.round((segs[n2.seg].m - use.base - exp[n2.i]) / 12));
+    const medOct = octs.length ? median(octs) : 0;
+    const land = {};
+    evTmp.notes.forEach(n2 => {
+      if (n2.missing || !isFinite(n2.err) || Math.abs(n2.err) <= 0.75) return;
+      let li = -1, ld = Infinity;
+      exp.forEach((e, i2) => { if (i2 === n2.i) return; const dd = Math.abs(segs[n2.seg].m - (use.base + e + 12 * medOct)); if (dd < ld) { ld = dd; li = i2; } });
+      // 落點要比自己的目標明顯更近才算「跑到別的音」——落在兩目標中間的(差不了多少)交給 betweenDiag 的「兩個都標不準」
+      if (li >= 0 && ld <= 1.2 && ld <= Math.abs(n2.err) - 0.25) land[n2.i] = { idx: li, dev: ld };
+    });
+    res.land = land; res.medOct = medOct;
     const evF = evalAsg(ps, exp, use.base, asgF, tol);
     res.notes = evF.notes; res.slope = evF.slope; res.base = use.base; res.firstBase = (use.base === ps[j0] - exp[0]);
     const used = asgF.filter(x => x >= 0).length;
@@ -521,38 +518,6 @@ const SB = (function () {
     res.count = segs.length - bl;
     res.extra = Math.max(0, res.count - used);
     res.allOk = evF.ok === N; return res;
-  }
-  // 缺音診斷:缺的音若在其位置上下 2 個半音內有「跑到別的唱名位置的音」或「被略過的音」,
-  // 視為把該音唱偏了(唱高/唱低),不是沒唱。同唱名另一個位置的段不算(避免把正確的 t3 sol 當成 t5 sol 唱偏)。
-  // suppressExtra:每個缺音都有解釋且解釋數 >= 多出數時,不再提示「多了 N 個」。
-  function missDiag(g, segs, exp, tol) {
-    tol = tol || 0.5;
-    const tgtOf = {}; g.notes.forEach(n => { if (n.seg >= 0) tgtOf[n.seg] = n.i; });
-    const pc = e => ((e % 12) + 12) % 12;
-    // 旋律實際唱的八度:已配到音的八度偏移中位數(base 的八度代表是任意的,不能直接當絕對位置)
-    const octs = g.notes.filter(n => !n.missing && n.seg >= 0).map(n => Math.round((segs[n.seg].m - g.base - exp[n.i]) / 12));
-    const medOct = octs.length ? median(octs) : 0;
-    const byTarget = {};
-    if (!(g.extra > 0)) return { byTarget, explained: 0, suppressExtra: false, medOct }; // 沒有多出來的段 = 沒有被略過的音可拿來解釋缺音,不亂診斷
-    g.notes.forEach(n => {
-      if (!n.missing) return;
-      const slot = g.base + exp[n.i] + 12 * medOct; // 該目標在旋律實際八度裡的位置
-      let best = null;
-      segs.forEach((s, j) => {
-        const d = s.m - slot;
-        if (Math.abs(d) <= tol || Math.abs(d) > 2.0) return;
-        const t = tgtOf[j];
-        if (t != null && pc(exp[t]) === pc(exp[n.i])) return;
-        if (!best || Math.abs(d) < Math.abs(best.d)) best = { seg: j, dev: d };
-      });
-      if (best) {
-        let li = -1, ld = Infinity;
-        exp.forEach((e, i2) => { if (i2 === n.i) return; const dd = Math.abs(segs[best.seg].m - (g.base + e + 12 * medOct)); if (dd < ld) { ld = dd; li = i2; } });
-        byTarget[n.i] = { seg: best.seg, dev: best.dev, landIdx: li };
-      }
-    });
-    const explained = Object.keys(byTarget).length;
-    return { byTarget, explained, suppressExtra: explained > 0 && explained >= g.extra, medOct };
   }
   // 參考音遮蔽:錄音裡真的聽到一段穩定、與參考音同音高的長音(從參考音開頭附近開始),才把該時段標成無聲。
   // 若參考音其實沒播出來(靜音鍵、瀏覽器阻擋),學生緊接著唱的音不會被誤刪。
@@ -659,7 +624,7 @@ const SB = (function () {
     return { tr, raw, segs, g: g0, mask, quietAdded: fq.added, relaxed, leak, recovered: recov, asrSplit };
   }
   // 錄音中即時用:最近一幀是否有聲
-  return { track, segment, fillQuiet, countSolfege, parseSolfegeSeq, cleanSegs, grade, analyze, toneMask, toMidi, fold12, median, missDiag, betweenDiag };
+  return { track, segment, fillQuiet, countSolfege, parseSolfegeSeq, cleanSegs, grade, analyze, toneMask, toMidi, fold12, median, betweenDiag };
 })();
 
 
@@ -984,7 +949,6 @@ function show(A, exp) {
   const g = A.g, N = exp.length, notes = g.notes; $('result').hidden = false;
   notes.forEach((nn, i) => { const d = $('sy' + i); d.className = 'syl ' + (nn.missing ? 'skip' : nn.ok ? 'ok' : 'bad'); });
   const okN = notes.filter(n => n.ok).length; const lines = [];
-  const md = SB.missDiag(g, A.segs, exp);
   const bd = SB.betweenDiag(g, exp); // 缺的音其實落在兩個目標中間:兩個都標不準,不說沒抓到
   notes.forEach((nn, i) => { if (bd.byTarget[i]) $('sy' + i).className = 'syl bad'; });
   const ambSet = {}; Object.keys(bd.byTarget).forEach(m => { ambSet[m] = 1; ambSet[bd.byTarget[m].b] = 1; });
@@ -1011,26 +975,27 @@ function show(A, exp) {
     const cueTip = window.__last.cfgNow.ref !== 'none' ? '聽完參考音、看到「請唱!」再開始唱。' : '';
     if (okN === N) {} else if (A.g.count + bd.n >= N && bd.n > 0) {} else if (A.g.count <= N - 2) lines.push('我只聽到 ' + A.g.count + ' 個音,應該唱 ' + N + ' 個。可能有些音太小聲沒收到(尤其是低音),靠近麥克風一點、每個音唱慢一點、整句用差不多的音量唱。' + cueTip)
     else if (A.g.count < N) lines.push('我只聽到 ' + A.g.count + ' 個音,應該唱 ' + N + ' 個。每個音唱慢一點、唱名之間稍微分開、每個音唱穩一點會聽得更清楚。' + cueTip);
-    else if (g.extra > 0 && !md.suppressExtra) lines.push('我聽到 ' + A.g.count + ' 個音,多了 ' + g.extra + ' 個。每個音唱穩、不要滑來滑去。');
+    else if (g.extra > 0) lines.push('我聽到 ' + A.g.count + ' 個音,多了 ' + g.extra + ' 個。每個音唱穩、不要滑來滑去。');
     notes.filter(n => !n.ok && !n.missing && isFinite(n.err) && !ambSet[n.i]).slice(0, 3).forEach(n => {
-      lines.push('第 ' + (n.i + 1) + ' 個音 ' + sylOf(cur.o[n.i]) + ':比正確的位置' + (n.err > 0 ? '高' : '低') + '了 ' + f1(Math.abs(n.errAdj)) + ' 個半音。');
+      const L = g.land && g.land[n.i]; // 落點與配對同一份結果:實測音高落在另一個目標音上時一併說
+      lines.push('第 ' + (n.i + 1) + ' 個音 ' + sylOf(cur.o[n.i]) + ':比正確的位置' + (n.err > 0 ? '高' : '低') + '了 ' + f1(Math.abs(L ? n.err : n.errAdj)) + ' 個半音' + (L ? ',音跑到 ' + (L.dev > 0.5 ? '接近 ' : '') + sylOf(cur.o[L.idx]) + (cur.o[L.idx] >= 12 ? "'" : '') + ' 的位置' : '') + '。');
+    });
+    notes.filter(n => n.ok && g.land && g.land[n.i]).slice(0, 2).forEach(n => { // 整句漂移放寬算對、但起音其實落到別的音:如實告知
+      const L = g.land[n.i];
+      lines.push('<span class="cap">(第 ' + (n.i + 1) + ' 個音 ' + sylOf(cur.o[n.i]) + ':音跑到 ' + (L.dev > 0.5 ? '接近 ' : '') + sylOf(cur.o[L.idx]) + (cur.o[L.idx] >= 12 ? "'" : '') + ' 的位置;整句跟著偏,這題仍算對。)</span>');
     });
     notes.filter(n => n.missing && bd.byTarget[n.i]).forEach(n => {
       const q = bd.byTarget[n.i], lowI = Math.min(n.i, q.b), highI = Math.max(n.i, q.b);
       const dv = ix => (ix === n.i ? q.devM : q.devB), pt = ix => sylOf(cur.o[ix]) + (dv(ix) > 0 ? ' 高 ' : ' 低 ') + f1(Math.abs(dv(ix))) + ' 個半音';
       lines.push('第 ' + (lowI + 1) + ' 個音 ' + sylOf(cur.o[lowI]) + ' 和第 ' + (highI + 1) + ' 個音 ' + sylOf(cur.o[highI]) + ':我只聽到一個音,高度落在兩個音中間(比 ' + pt(lowI) + ',比 ' + pt(highI) + ')。這兩個音都不準,要唱成兩個不同的音。');
     });
-    notes.filter(n => n.missing && !bd.byTarget[n.i] && !md.byTarget[n.i]).slice(0, 3).forEach(n => {
+    notes.filter(n => n.missing && !bd.byTarget[n.i]).slice(0, 3).forEach(n => {
       if (A.g.count < N) return; // 段數不足時,上面已有「只聽到 N 個音」的說明
       lines.push('第 ' + (n.i + 1) + ' 個音 ' + sylOf(cur.o[n.i]) + ':這個音我沒抓到(沒聽到,或太短、太小聲)。' + (A.recovered && A.recovered.length ? '' : ''));
     });
-    notes.filter(n => n.missing && !bd.byTarget[n.i] && md.byTarget[n.i]).forEach(n => {
-      const d2 = md.byTarget[n.i];
-      lines.push('第 ' + (n.i + 1) + ' 個音 ' + sylOf(cur.o[n.i]) + ':唱' + (d2.dev > 0 ? '高' : '低') + '了 ' + f1(Math.abs(d2.dev)) + ' 個半音' + (d2.landIdx >= 0 ? ',音跑到 ' + sylOf(cur.o[d2.landIdx]) + (cur.o[d2.landIdx] >= 12 ? "'" : '') + ' 的位置' : '') + '。');
-    });
   }
   if (g.allOk && g.extra > 0) lines.push('<span class="cap">(另外多聽到 ' + g.extra + ' 個雜音或短音,我先忽略了。)</span>');
-  if (notes.some(n => !n.missing && n.ok && n.octave !== md.medOct)) lines.push('<span class="cap">(有些音跳了八度,音名是對的,不算錯。)</span>'); // 相對旋律八度中位數:整段都低/高八度不算跳,只有偏離主旋律八度的音才算
+  if (notes.some(n => !n.missing && n.ok && n.octave !== g.medOct)) lines.push('<span class="cap">(有些音跳了八度,音名是對的,不算錯。)</span>'); // 相對旋律八度中位數:整段都低/高八度不算跳,只有偏離主旋律八度的音才算
   $('verdict').innerHTML = lines.join('<br>');
   // 參考音提醒(不影響對錯)
   const n0 = notes.find(n => !n.missing && isFinite(n.midi)); // 八度提醒用第一個唱到的音的原始 MIDI 推算 do;g.base 是相對擬合值,八度位置任意,不能拿來比絕對音高

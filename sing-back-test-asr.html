@@ -161,7 +161,7 @@
       <button type="button" class="btn" id="nextq" hidden>下一題</button>
     </div>
   </div>
-  <footer>語音辨識實驗版 build 2026-12-04 v12(全域對齊根本解:題目音數為強先驗,唱高唱低如實標,文字與圖同一份配對結果),只給測試使用。</footer>
+  <footer>語音辨識實驗版 build 2026-12-04 v13(點畫實測音高不摺疊/同音連唱每音有點/偏差方向指向落點/單音提示/麥克風暫停自動重試),只給測試使用。</footer>
 </div>
 <script>
 // ===== 唱名唱回去:音高追蹤、切音、相對音高評分(純函式,可在 node 測試)=====
@@ -399,9 +399,10 @@ const SB = (function () {
   // 配對代價 = 偏差半音數(封頂 6,+0.3 若超出準確範圍)→「如實配對含偏低/偏高」是預設。
   // 略過一段 2.2、缺一音 3.2(合計 5.4):段在題目音 ~3 半音內必配上(唱偏也如實標),更遠才算雜段/沒唱。
   // 不再有便宜略過(小聲/滑音)——雜段該在 cleanSegs 處理,對齊只面對真段。
-  function align(ps, exp, base, tol) {
+  function align(ps, exp, base, tol, sk) {
     const mc = (i, j) => { const e = Math.abs(fold12(ps[j] - base - exp[i])); return Math.min(e, 6) + (e <= tol ? 0 : 0.3); };
-    return alignDP(ps, exp, base, mc, () => 2.2, 3.2);
+    const skf = j => (sk && sk[j] != null) ? sk[j] : 2.2;
+    return alignDP(ps, exp, base, mc, skf, 3.2);
   }
   function alignDP(ps, exp, base, mc, skc, SKN) {
     const N = exp.length, M = ps.length;
@@ -486,7 +487,13 @@ const SB = (function () {
     for (let j = 0; j < ps.length; j++) { if (quiet[j]) continue; for (let i = 0; i < N; i++) {
       const base = ps[j] - exp[i]; const key = Math.round(fold12(base) * 20); if (tried[key]) continue; tried[key] = 1;
       const a = alignSel(ps, exp, base, tol, sk); const first = (j === j0 && i === 0);
-      const score = a.cost - (first ? 0.15 : 0);
+      // 錯位特徵懲罰(全域擾動測試):以最終誠實對齊看,「缺 1 個 + 硬多 1 段」並存是整串錯位重配的特徵;
+      // 真缺音(ti、4:26、9:32)在誠實對齊下缺的音自己的段就在旁邊或段全用上 → 不罰
+      const ah = align(ps, exp, base, tol, sk);
+      let missH = 0, hardXH = 0;
+      ah.asg.forEach(s2 => { if (s2 < 0) missH++; });
+      for (let j2 = 0; j2 < ps.length; j2++) if (ah.asg.indexOf(j2) < 0 && !(sk && sk[j2] != null)) hardXH++;
+      const score = a.cost + 2.0 * Math.min(missH, hardXH) - (first ? 0.15 : 0);
       if (!best || score < best.score) best = { score, base, a, first };
     } }
     const ev = evalAsg(ps, exp, best.base, best.a.asg, tol);
@@ -507,7 +514,10 @@ const SB = (function () {
       let li = -1, ld = Infinity;
       exp.forEach((e, i2) => { if (i2 === n2.i) return; const dd = Math.abs(segs[n2.seg].m - (use.base + e + 12 * medOct)); if (dd < ld) { ld = dd; li = i2; } });
       // 落點要比自己的目標明顯更近才算「跑到別的音」——落在兩目標中間的(差不了多少)交給 betweenDiag 的「兩個都標不準」
-      if (li >= 0 && ld <= 1.2 && ld <= Math.abs(n2.err) - 0.25) land[n2.i] = { idx: li, dev: ld };
+      if (li >= 0 && ld <= 1.2 && ld <= Math.abs(n2.err) - 0.25) {
+        const devS = segs[n2.seg].m - (use.base + exp[li] + 12 * medOct); // 實測-落點音高(帶號)
+        land[n2.i] = { idx: li, dev: ld, devS, errU: (exp[li] - exp[n2.i]) + devS }; // errU:從落點展開的真實偏差(不摺疊,方向永遠指向落點)
+      }
     });
     res.land = land; res.medOct = medOct;
     const evF = evalAsg(ps, exp, use.base, asgF, tol);
@@ -596,8 +606,10 @@ const SB = (function () {
     // (同音連唱併成一段、又有雜段占名額時段數會「看起來夠」;只有配對正確音數嚴格增加才採用。Ray 12-03 末音缺漏案)
     if (opt && opt.asrCount >= exp.length && g0.notes.some(n => n.missing)) {
       let bk = -1;
+      const medDur = median(segs.map(x => x.dur));
       segs.forEach((x, k) => {
         if (!x.ms || x.ms.length < 24 || x.dur < 0.5) return;
+        if (x.dur < 1.6 * medDur) return; // 12-04 v13:只切「明顯比多數段長」的段(同音連唱黏段約兩倍長);一般長度的段切開會憑空造音(t_fix10 c1:辨識多算時把一個音切成兩個)
         const a = Math.floor(x.ms.length * 0.1), b = Math.ceil(x.ms.length * 0.9), mid = x.ms.slice(a, b);
         if (Math.max.apply(null, mid) - Math.min.apply(null, mid) > 0.35) return;
         if (bk < 0 || x.dur > segs[bk].dur) bk = k;
@@ -609,7 +621,7 @@ const SB = (function () {
         const cut2 = (a, b) => { const ms2 = x.ms.slice(a, b), rs2 = x.rs.slice(a, b), ts2 = x.ts.slice(a, b); const a2 = Math.floor(ms2.length * 0.2), b2 = Math.max(a2 + 1, Math.ceil(ms2.length * 0.85)); return { t0: ts2[0], t1: ts2[ts2.length - 1], dur: ts2[ts2.length - 1] - ts2[0] + 0.02, m: median(ms2.slice(a2, b2)), n: ms2.length, rs: rs2, ts: ts2, ms: ms2 }; };
         const trial = segs.slice(); trial.splice(bk, 1, cut2(0, bi), cut2(bi, L));
         const g1 = grade(trial, exp);
-        if (g1.notes.filter(n2 => n2.ok).length > g0.notes.filter(n2 => n2.ok).length && g1.notes.filter(n2 => n2.missing).length < g0.notes.filter(n2 => n2.missing).length) { segs = trial; g0 = g1; asrSplit = true; }
+        if (g1.notes.filter(n2 => n2.missing).length < g0.notes.filter(n2 => n2.missing).length && g1.notes.filter(n2 => n2.ok).length >= g0.notes.filter(n2 => n2.ok).length) { segs = trial; g0 = g1; asrSplit = true; } // 12-04 v13:缺音變少且正確數不減即採用(單音連唱黏音可復原成如實不準)
       }
     }
     // 語音辨識聽到的唱名數 >= 題目音數、但還有音沒配上:把「被清理丟掉」的原始段加回去試試;只有「配對正確的音數嚴格增加」才採用
@@ -618,7 +630,7 @@ const SB = (function () {
       for (const c of cands) {
         const trial = segs.concat([c]).sort((p, q) => p.t0 - q.t0), g1 = grade(trial, exp);
         const ok0 = g0.notes.filter(n => n.ok).length, ok1 = g1.notes.filter(n => n.ok).length, miss1 = g1.notes.filter(n => n.missing).length;
-        if (ok1 > ok0 && miss1 < g0.notes.filter(n => n.missing).length) { segs = trial; g0 = g1; recov.push(c); }
+        if (ok1 > ok0 && miss1 < g0.notes.filter(n => n.missing).length) { segs = trial; g0 = g1; recov.push(c); } // 補段維持嚴格:靜音間隙段不該因放寬被補成音(t_fix10 c1)
       }
     }
     return { tr, raw, segs, g: g0, mask, quietAdded: fq.added, relaxed, leak, recovered: recov, asrSplit };
@@ -684,6 +696,16 @@ function audioCtx() {
   if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
   if (ac.state !== 'running') { try { const p = ac.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
   return ac;
+}
+async function healthyCtx() { // 12-04 v13 通則:閒置後 iOS 可能把 AudioContext 永久卡在 interrupted/suspended;手勢內 800ms 喚不醒就關掉換新(手勢內新建的 context 才能跑)
+  let c = audioCtx();
+  if (c.state === 'running') return c;
+  try { await Promise.race([c.resume(), new Promise(r => setTimeout(r, 800))]); } catch (e) {}
+  if (c.state === 'running') return c;
+  try { c.close(); } catch (e) {}
+  ac = null; c = audioCtx();
+  try { await Promise.race([c.resume(), new Promise(r => setTimeout(r, 800))]); } catch (e) {}
+  return c;
 }
 function unlockAudio() {
   return new Promise(res => {
@@ -861,11 +883,9 @@ $('go').onclick = async () => {
     if (IS_IOS) refP = playRef(refM);
   } else setStatus('請允許麥克風(第一次會跳出詢問)…');
   await unlockAudio();
-  let stream; try { stream = await getMic(); } catch (e) { stopRef(); micFail(e); return; }
-  const c = audioCtx();
-  if (c.state !== 'running') { try { await c.resume(); } catch (e) {} } // 閒置後 AudioContext 可能被系統暫停(iOS interrupted 也算)
+  await healthyCtx();
   const chunks = []; let recOn = false, started = false, lastVoice = 0, peak = 0, thr = 0.02, firstCb = 0, noiseMin = 1, noiseN = 0;
-  const gain = c.createGain(); gain.gain.value = 0;
+  let stream = null, c = null, gain = null, src = null, node = null, okAttempt = -1;
   const onPcm = ev => {
     const x = ev.inputBuffer.getChannelData(0); const now = performance.now();
     if (!firstCb) firstCb = now;
@@ -878,7 +898,12 @@ $('go').onclick = async () => {
     if (rms > thr) { lastVoice = now; if (!started) { started = true; $('status').classList.remove('cue'); setStatus('在聽你唱…唱完會自己停,也可以按「唱完了」。'); } }
     else if (started && now - lastVoice > 1800 && rms < Math.max(thr, 0.15 * peak)) stopRec(false);
   };
-  let src = c.createMediaStreamSource(stream), node = c.createScriptProcessor(4096, 1, 1);
+  for (let attempt = 0; attempt < 2 && !firstCb; attempt++) { // 12-04 v13 通則:系統暫停類啟動失敗,清理後換新 context 自動重試一次,不叫使用者再按
+  c = audioCtx();
+  try { stream = await getMic(); } catch (e) { stopRef(); micFail(e); return; }
+  if (c.state !== 'running') { try { await c.resume(); } catch (e) {} } // 閒置後 AudioContext 可能被系統暫停(iOS interrupted 也算)
+  gain = c.createGain(); gain.gain.value = 0;
+  src = c.createMediaStreamSource(stream); node = c.createScriptProcessor(4096, 1, 1);
   node.onaudioprocess = onPcm;
   src.connect(node); node.connect(gain); gain.connect(c.destination);
   rec = { stream, src, node, chunks, sr: c.sampleRate, timers: [], refT: null, refDbg: null, perfToRec: null, info: { settings: (stream.getAudioTracks()[0] && stream.getAudioTracks()[0].getSettings) ? stream.getAudioTracks()[0].getSettings() : {}, ctxState: c.state, refMode: cfg.ref } };
@@ -895,18 +920,23 @@ $('go').onclick = async () => {
   await waitCb(6000);
   if (!firstCb) { try { node.disconnect(); src.disconnect(); } catch (e) {} try { src = c.createMediaStreamSource(stream); node = c.createScriptProcessor(4096, 1, 1); node.onaudioprocess = onPcm; src.connect(node); node.connect(gain); rec.src = src; rec.node = node; } catch (e) {} await waitCb(3000); }
   clearTimeout(slowT);
-  if (!firstCb) { // 錄音管線真的沒反應:記下現場、清掉重來,請使用者再按一次
-    micFailLog.push(new Date().toLocaleTimeString('zh-TW', { hour12: false }) + ' ctx=' + c.state + ' 音軌=' + (stream.getAudioTracks().map(t2 => t2.readyState + (t2.muted ? '/靜音' : '')).join(',') || '無') + ' 辨識=' + (rec && rec.asr ? rec.asr.status : '-'));
+  if (!firstCb) { // 本輪沒反應:記下現場、清掉(辨識一定要放,否則佔住麥克風),換新 context 再試一次
+    micFailLog.push(new Date().toLocaleTimeString('zh-TW', { hour12: false }) + ' 第' + (attempt + 1) + '次 ctx=' + c.state + ' 音軌=' + (stream.getAudioTracks().map(t2 => t2.readyState + (t2.muted ? '/靜音' : '')).join(',') || '無') + ' 辨識=' + (rec && rec.asr ? rec.asr.status : '-'));
     if (micFailLog.length > 5) micFailLog.shift();
     try { node.disconnect(); src.disconnect(); } catch (e) {}
     if (stream !== warmStream) { try { stream.getTracks().forEach(t => t.stop()); } catch (e) {} } else dropWarm();
-    if (rec) { abortAsr(rec.asr); rec.timers.forEach(clearTimeout); rec = null; } // 關鍵:辨識還活著會一直佔住麥克風(iOS 橘點不滅),下一次開始就收不到聲音、陷入同一句提示的迴圈
+    if (rec) { abortAsr(rec.asr); rec.timers.forEach(clearTimeout); rec = null; }
+    try { c.close(); } catch (e) {} ac = null;
+  } else okAttempt = attempt;
+  }
+  if (!firstCb) { // 兩輪都失敗才請使用者再按一次
     busy = false; $('go').disabled = false; $('go').hidden = false; $('micmsg').hidden = false;
     $('micmsg').textContent = '麥克風啟動時被系統暫停了,已幫你重置。請再按一次開始。';
     setStatus('麥克風剛剛啟動失敗,已重置。請再按一次開始。');
     showMicFailDebug();
     return;
   }
+  if (okAttempt > 0 && IS_IOS && refM) refP = playRef(refM); // 重試才成功:起音重播一次,重新給「請唱」的節奏
   rec.perfToRec = p => (4096 + (p - firstCb) * c.sampleRate / 1000) / c.sampleRate;
   // 3) 依參考音實際播出狀況,決定「請唱!」時機與錄音中的遮蔽區間
   if (!IS_IOS && cfg.ref !== 'none') refP = playRef(refM); // 桌機:麥克風已開(多半是常開),現在才播參考音,錄音收得到、分析會遮蔽
@@ -945,6 +975,7 @@ function finish(r) {
   window.__last = { A, cfgNow: Object.assign({}, cfg), doMidi, cur, x, xAll: x, sr: r.sr, info: r.info, anaS: x.length / r.sr, refDbg: r.refDbg, asr };
   show(A, exp); buildDebug();
 }
+function dispDev(g, n) { const L = g.land && g.land[n.i]; return { v: L ? L.errU : n.errAdj, L }; } // 偏差顯示單一規則
 function show(A, exp) {
   const g = A.g, N = exp.length, notes = g.notes; $('result').hidden = false;
   notes.forEach((nn, i) => { const d = $('sy' + i); d.className = 'syl ' + (nn.missing ? 'skip' : nn.ok ? 'ok' : 'bad'); });
@@ -976,9 +1007,11 @@ function show(A, exp) {
     if (okN === N) {} else if (A.g.count + bd.n >= N && bd.n > 0) {} else if (A.g.count <= N - 2) lines.push('我只聽到 ' + A.g.count + ' 個音,應該唱 ' + N + ' 個。可能有些音太小聲沒收到(尤其是低音),靠近麥克風一點、每個音唱慢一點、整句用差不多的音量唱。' + cueTip)
     else if (A.g.count < N) lines.push('我只聽到 ' + A.g.count + ' 個音,應該唱 ' + N + ' 個。每個音唱慢一點、唱名之間稍微分開、每個音唱穩一點會聽得更清楚。' + cueTip);
     else if (g.extra > 0) lines.push('我聽到 ' + A.g.count + ' 個音,多了 ' + g.extra + ' 個。每個音唱穩、不要滑來滑去。');
+    const mono = (() => { const ps = notes.filter(q => !q.missing && q.seg >= 0).map(q => A.segs[q.seg].m); if (ps.length < 3 || N < 3) return false; return Math.max.apply(null, ps) - Math.min.apply(null, ps) <= 1.0; })();
+    if (mono) lines.push(sylMismatch ? '這些音幾乎唱在同一個高度——音名要對,音高也要跟著唱名起伏喔。' : '音名都對!不過這些音幾乎唱在同一個高度,試著讓音高跟著唱名起伏。');
     notes.filter(n => !n.ok && !n.missing && isFinite(n.err) && !ambSet[n.i]).slice(0, 3).forEach(n => {
-      const L = g.land && g.land[n.i]; // 落點與配對同一份結果:實測音高落在另一個目標音上時一併說
-      lines.push('第 ' + (n.i + 1) + ' 個音 ' + sylOf(cur.o[n.i]) + ':比正確的位置' + (n.err > 0 ? '高' : '低') + '了 ' + f1(Math.abs(L ? n.err : n.errAdj)) + ' 個半音' + (L ? ',音跑到 ' + (L.dev > 0.5 ? '接近 ' : '') + sylOf(cur.o[L.idx]) + (cur.o[L.idx] >= 12 ? "'" : '') + ' 的位置' : '') + '。');
+      const d = dispDev(g, n); // 12-04 v13(A/E):有落點用從落點展開的真實偏差(不摺疊,方向指向落點);與比較順序同一規則
+      lines.push('第 ' + (n.i + 1) + ' 個音 ' + sylOf(cur.o[n.i]) + ':比正確的位置' + (d.v > 0 ? '高' : '低') + '了 ' + f1(Math.abs(d.v)) + ' 個半音' + (d.L ? ',音跑到 ' + (d.L.dev > 0.5 ? '接近 ' : '') + sylOf(cur.o[d.L.idx]) + (cur.o[d.L.idx] >= 12 ? "'" : '') + ' 的位置' : '') + '。');
     });
     notes.filter(n => n.ok && g.land && g.land[n.i]).slice(0, 2).forEach(n => { // 整句漂移放寬算對、但起音其實落到別的音:如實告知
       const L = g.land[n.i];
@@ -1016,7 +1049,7 @@ function show(A, exp) {
   window.__cmp = wrongN;
   if (wrongN.length) { // 全對或只有漏音時,不顯示比較按鈕
     $('playcmp').hidden = false; $('cmpinfo').hidden = false;
-    $('cmpinfo').textContent = '比較順序:' + wrongN.map(n2 => '第 ' + (n2.i + 1) + ' 個音 ' + sylOf(cur.o[n2.i]) + '(先播正確、再播你唱的;' + (n2.err > 0 ? '高' : '低') + ' ' + f1(Math.abs(n2.errAdj)) + ' 個半音)').join(' → ');
+    $('cmpinfo').textContent = '比較順序:' + wrongN.map(n2 => { const d = dispDev(A.g, n2); return '第 ' + (n2.i + 1) + ' 個音 ' + sylOf(cur.o[n2.i]) + '(先播正確、再播你唱的;' + (d.v > 0 ? '高' : '低') + ' ' + f1(Math.abs(d.v)) + ' 個半音)'; }).join(' → ');
   } else { $('playcmp').hidden = true; $('cmpinfo').hidden = true; }
   setStatus(g.allOk ? '這題完成!' : '沒關係,再試一次,或看下一題。');
   drawChart(A, exp);
@@ -1024,7 +1057,10 @@ function show(A, exp) {
 function drawChart(A, exp) {
   const cv = $('chart'); cv.hidden = false; $('chartcap').hidden = false; const W = cv.width = Math.min(600, cv.parentElement.clientWidth - 8), H = cv.height = 150; const ctx = cv.getContext('2d');
   ctx.clearRect(0, 0, W, H); const N = exp.length, base = A.g.base;
-  const lo = Math.min(...exp) - 2, hi = Math.max(...exp) + 2; const y = v => H - 12 - (v - lo) / (hi - lo) * (H - 24); const x = i => 44 + (i + 0.5) * (W - 56) / N;
+  const relOf = nn => exp[nn.i] + nn.err + 12 * ((nn.octave || 0) - (A.g.medOct || 0)); // 12-04 v13(D,Ray):點的垂直位置=實測音高(不摺疊;八度放寬的點也畫在實際高度)
+  const rels = A.g.notes.filter(nn => !nn.missing).map(relOf);
+  const lo = Math.min(Math.min.apply(null, exp), rels.length ? Math.min.apply(null, rels) : Infinity) - 2, hi = Math.max(Math.max.apply(null, exp), rels.length ? Math.max.apply(null, rels) : -Infinity) + 2; // 圖範圍自動延伸涵蓋實測點
+  const y = v => H - 12 - (v - lo) / (hi - lo) * (H - 24); const x = i => 44 + (i + 0.5) * (W - 56) / N;
   ctx.strokeStyle = '#38505c'; ctx.lineWidth = 1; [0, 2, 4, 5, 7, 9, 11, 12].forEach(s => { if (s >= lo && s <= hi) { ctx.beginPath(); ctx.moveTo(44, y(s)); ctx.lineTo(W - 4, y(s)); ctx.stroke(); } });
   ctx.fillStyle = '#8FA3A0'; ctx.font = '11px sans-serif'; ctx.fillText('正確', 44, 12);
   exp.forEach((e, i) => { ctx.fillStyle = 'rgba(47,191,170,0.55)'; ctx.fillRect(x(i) - 15, y(e + 0.5), 30, y(e - 0.5) - y(e + 0.5)); }); // 及格範圍色塊(±0.5 半音):先畫,只出現在橫線上下方;點蓋在上面
@@ -1033,7 +1069,7 @@ function drawChart(A, exp) {
   if (typeof cur !== 'undefined' && cur && cur.o) exp.forEach((e, i) => { if (seenL[e]) return; seenL[e] = 1; ctx.fillStyle = '#cfe0dd'; ctx.fillText(sylOf(cur.o[i]), 6, y(e) + 4); }); // 每條目標線左邊標唱名(同音高只標一次)
   const bdc = SB.betweenDiag(A.g, exp);
   Object.keys(bdc.byTarget).forEach(m => { const q = bdc.byTarget[m]; ctx.fillStyle = '#E2685A'; ctx.beginPath(); ctx.arc(x(+m), y(exp[+m] + q.devM), 7, 0, 7); ctx.fill(); });
-  A.g.notes.forEach((nn, i) => { if (nn.missing) return; const rel = exp[i] + nn.err; ctx.fillStyle = nn.ok ? '#33D17A' : '#E2685A'; ctx.beginPath(); ctx.arc(x(i), y(rel), 7, 0, 7); ctx.fill(); });
+  A.g.notes.forEach((nn, i) => { if (nn.missing) return; ctx.fillStyle = nn.ok ? '#33D17A' : '#E2685A'; ctx.beginPath(); ctx.arc(x(i), y(relOf(nn)), 7, 0, 7); ctx.fill(); });
 }
 $('again').onclick = () => { stopRef(); $('result').hidden = true; $('chart').hidden = true; $('chartcap').hidden = true; $('again').hidden = true; $('nextq').hidden = true; $('listenrow').hidden = true; $('playcmp').hidden = true; $('cmpinfo').hidden = true; document.querySelectorAll('.syl').forEach(d => d.className = 'syl'); $('go').hidden = false; $('go').disabled = false; setStatus('再按一次開始,把上面的唱名唱出來。'); };
 $('nextq').onclick = () => newQ();

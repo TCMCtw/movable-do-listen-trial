@@ -161,7 +161,7 @@
       <button type="button" class="btn" id="nextq" hidden>下一題</button>
     </div>
   </div>
-  <footer>語音辨識實驗版 build 2026-12-04 v13(點畫實測音高不摺疊/同音連唱每音有點/偏差方向指向落點/單音提示/麥克風暫停自動重試),只給測試使用。</footer>
+  <footer>語音辨識實驗版 build 2026-12-04 v13.1(重複音一段兩音/下滑尾音高取主體/滑音過渡段不占名額/麥克風暫停自動重試),只給測試使用。</footer>
 </div>
 <script>
 // ===== 唱名唱回去:音高追蹤、切音、相對音高評分(純函式,可在 node 測試)=====
@@ -256,7 +256,28 @@ const SB = (function () {
       let cw = 0; for (let i = 0; i < pr.length; i++) { cw += pr[i][1]; if (cw >= tw / 2) return pr[i][0]; }
       return pr[pr.length - 1][0];
     };
-    return fin.map(s => { const a = Math.floor(s.ms.length * 0.2), b = Math.max(a + 1, Math.ceil(s.ms.length * 0.85)); return { t0: s.t0, t1: s.t1, dur: s.t1 - s.t0 + 0.02, m: wmed(s.ms.slice(a, b), s.rs.slice(a, b)), n: s.ms.length, rs: s.rs, ts: s.ts, ms: s.ms }; });
+    return fin.map(s => {
+      // 下滑尾修剪:段尾連續往單一方向滑離主體 >=1.2 半音且 >=3 帧、佔段 <40% 時,音高只取主體。
+      // 收尾的下滑/上滑是收尾動作,不是這個音的音高;混進中位數會把整個音拉偏(Ray 12-04 sol 下滑尾案)。
+      // 頭部不動(起音滑入由既有 20% 裁切與句首爬音規則處理);尾巴 >=40% 的長段屬黏合,交給 stepSplit/asrSplit。
+      const L = s.ms.length; let start = 0, end = L;
+      if (L >= 8) {
+        // 主體參考:中段 50% 的中位數,頭尾污染都拉不動它
+        const q1 = Math.floor(L * 0.25), q3 = Math.max(q1 + 3, Math.ceil(L * 0.75));
+        const bm = median(s.ms.slice(q1, q3));
+        // 頭部:從 >=1.2 半音外單向滑入的連續帧(連唱時上一個音的下滑尾黏進這段),不算音高
+        let h = 0, dh = 0;
+        while (h < L) { const d = s.ms[h] - bm; if (Math.abs(d) < 1.2) break; const sd = d > 0 ? 1 : -1; if (dh && sd !== dh) break; dh = sd; h++; }
+        if (h >= 3 && h < L * 0.4) start = h;
+        let k = L - 1, dir = 0;
+        while (k >= start) { const d = s.ms[k] - bm; if (Math.abs(d) < 1.2) break; const sd = d > 0 ? 1 : -1; if (dir && sd !== dir) break; dir = sd; k--; }
+        const tail = L - 1 - k;
+        if (tail >= 3 && tail < L * 0.4) end = k + 1;
+      }
+      const bl = end - start;
+      const a = start + Math.floor(bl * 0.2), b = Math.max(a + 1, start + Math.ceil(bl * 0.85));
+      return { t0: s.t0, t1: s.t1, dur: s.t1 - s.t0 + 0.02, m: wmed(s.ms.slice(a, b), s.rs.slice(a, b)), n: s.ms.length, rs: s.rs, ts: s.ts, ms: s.ms };
+    });
   }
   function cleanSegs(segs, expectedN, exp) {
     let s = segs.slice();
@@ -269,6 +290,20 @@ const SB = (function () {
     }
     // 音與音之間極短(<=0.12s)、音高落在前後兩音之間的段是滑音,先拿掉,數量才算得準
     for (let again = true; again;) { again = false; for (let i = 1; i + 1 < s.length; i++) { const w = 1.5, lo = Math.min(s[i - 1].m, s[i + 1].m) - w, hi = Math.max(s[i - 1].m, s[i + 1].m) + w; if (s[i].dur <= 0.12 && s[i].m >= lo && s[i].m <= hi) { s.splice(i, 1); again = true; break; } } }
+    // 過渡段通則(不限長度):內部音高單向連續漂移、沒有穩定平台(少於 55% 帧落在段中位數 ±0.6 內)、
+    // 音高落在前後兩音之間、比前後音都短 → 是音與音之間的滑音,不是一個音,拿掉不占名額。
+    // 只在段數比題目多時啟動(段數不夠時留著,寧可讓對齊層處理)。真實的音(哪怕是音階中短音)有穩定平台,不會被誤删。(Ray 12-04 sol 下滑尾案)
+    if (s.length > expectedN) {
+      for (let again = true; again;) {
+        again = false;
+        for (let i = 1; i + 1 < s.length && s.length > expectedN; i++) {
+          const x = s[i], w = 1.5, lo = Math.min(s[i - 1].m, s[i + 1].m) - w, hi = Math.max(s[i - 1].m, s[i + 1].m) + w;
+          if (!(x.m >= lo && x.m <= hi) || x.dur >= s[i - 1].dur || x.dur >= s[i + 1].dur || !x.ms || x.ms.length < 4) continue;
+          const mm = x.m; let stab = 0; for (const v of x.ms) if (Math.abs(v - mm) <= 0.6) stab++;
+          if (stab / x.ms.length < 0.55 && Math.abs(x.ms[x.ms.length - 1] - x.ms[0]) >= 1.0) { s.splice(i, 1); again = true; break; }
+        }
+      }
+    }
     s = s.filter(x => x.dur >= 0.085);
     // 收音尾的殘影:很短、緊貼前一個音、音量明顯變小、音高接近的段,併回前一個音(不該當成錯音)
     const meanR = x => (x.rs && x.rs.length) ? x.rs.reduce((a, b) => a + b, 0) / x.rs.length : 0;
@@ -399,13 +434,15 @@ const SB = (function () {
   // 配對代價 = 偏差半音數(封頂 6,+0.3 若超出準確範圍)→「如實配對含偏低/偏高」是預設。
   // 略過一段 2.2、缺一音 3.2(合計 5.4):段在題目音 ~3 半音內必配上(唱偏也如實標),更遠才算雜段/沒唱。
   // 不再有便宜略過(小聲/滑音)——雜段該在 cleanSegs 處理,對齊只面對真段。
-  function align(ps, exp, base, tol, sk) {
+  function align(ps, exp, base, tol, sk, sh) {
     const mc = (i, j) => { const e = Math.abs(fold12(ps[j] - base - exp[i])); return Math.min(e, 6) + (e <= tol ? 0 : 0.3); };
     const skf = j => (sk && sk[j] != null) ? sk[j] : 2.2;
-    return alignDP(ps, exp, base, mc, skf, 3.2);
+    // 相鄰同音目標 + 夠長的段 → 允許一段兩音(同音連唱黏段的對齊層根本解)
+    const shareOk = sh ? (i0, j0) => exp[i0] === exp[i0 + 1] && sh[j0] : null;
+    return alignDP(ps, exp, base, mc, skf, 3.2, shareOk);
   }
-  function alignDP(ps, exp, base, mc, skc, SKN) {
-    const N = exp.length, M = ps.length;
+  function alignDP(ps, exp, base, mc, skc, SKN, shareOk) {
+    const N = exp.length, M = ps.length, SHARE = 1.2; // 共享代價:一段拆給相鄰兩個同音目標,遠低於「缺1+多1」(5.4)
     const dp = [], bk = [];
     for (let i = 0; i <= N; i++) { dp.push(new Array(M + 1).fill(Infinity)); bk.push(new Array(M + 1).fill(0)); }
     dp[0][0] = 0;
@@ -416,11 +453,15 @@ const SB = (function () {
         let b = dp[i - 1][j - 1] + mc(i - 1, j - 1), t = 0;
         const c1 = dp[i - 1][j] + SKN; if (c1 < b) { b = c1; t = 1; }
         const c2 = dp[i][j - 1] + skc(j - 1); if (c2 < b) { b = c2; t = 2; }
+        if (shareOk && i >= 2 && shareOk(i - 2, j - 1)) { // 目標 i-2 與 i-1 同音且段夠長:一段兩音
+          const c3 = dp[i - 2][j - 1] + mc(i - 2, j - 1) + mc(i - 1, j - 1) + SHARE;
+          if (c3 < b) { b = c3; t = 3; }
+        }
         dp[i][j] = b; bk[i][j] = t;
       }
     }
     const asg = new Array(N).fill(-1); let i = N, j = M;
-    while (i > 0 || j > 0) { const t = bk[i][j]; if (i > 0 && j > 0 && t === 0) { asg[i - 1] = j - 1; i--; j--; } else if (i > 0 && (t === 1 || j === 0)) i--; else j--; }
+    while (i > 0 || j > 0) { const t = bk[i][j]; if (i > 0 && j > 0 && t === 0) { asg[i - 1] = j - 1; i--; j--; } else if (i > 1 && j > 0 && t === 3) { asg[i - 1] = j - 1; asg[i - 2] = j - 1; i -= 2; j--; } else if (i > 0 && (t === 1 || j === 0)) i--; else j--; }
     return { cost: dp[N][M], asg };
   }
   function evalAsg(ps, exp, base, asg, tol) {
@@ -476,6 +517,13 @@ const SB = (function () {
     const volsG = segs.map(volOf).filter(v => v > 0);
     const medV = volsG.length >= 3 ? median(volsG) : 0;
     const quiet = segs.map(s2 => { const v = volOf(s2); return medV > 0 && v > 0 && v < 0.4 * medV; });
+    // 夠長的段才有資格一段兩音。用局部節奏(相鄰 ±2 段的中位數)判斷「明顯比鄰段長」,容忍漸慢漸快(Ray 12-04 9:47);鄰段不足時退回全句中位數
+    const medDurG = segs.length ? median(segs.map(s2 => s2.dur)) : 0;
+    const sh = segs.map((s2, k) => {
+      const near = []; for (let q = Math.max(0, k - 2); q <= Math.min(segs.length - 1, k + 2); q++) if (q !== k && isFinite(segs[q].dur)) near.push(segs[q].dur);
+      const loc = near.length >= 2 ? median(near) : medDurG;
+      return loc > 0 && s2.dur >= 1.4 * loc;
+    });
     const j0 = quiet[0] && quiet.indexOf(false) >= 0 ? quiet.indexOf(false) : 0;
     // 很短、音高落在前後兩音之間的段多半是滑音;小聲段多半是假起音 — 只在「選基準」時便宜略過(最終配對不用)
     const sk = segs.map((s, j) => { if (quiet[j]) return 0.05; if (s.dur > 0.16 || j === 0 || j === segs.length - 1) return null; const lo = Math.min(segs[j - 1].m, segs[j + 1].m) - 0.5, hi = Math.max(segs[j - 1].m, segs[j + 1].m) + 0.5; return (s.m >= lo && s.m <= hi) ? 0.15 : null; });
@@ -489,7 +537,7 @@ const SB = (function () {
       const a = alignSel(ps, exp, base, tol, sk); const first = (j === j0 && i === 0);
       // 錯位特徵懲罰(全域擾動測試):以最終誠實對齊看,「缺 1 個 + 硬多 1 段」並存是整串錯位重配的特徵;
       // 真缺音(ti、4:26、9:32)在誠實對齊下缺的音自己的段就在旁邊或段全用上 → 不罰
-      const ah = align(ps, exp, base, tol, sk);
+      const ah = align(ps, exp, base, tol, sk, sh);
       let missH = 0, hardXH = 0;
       ah.asg.forEach(s2 => { if (s2 < 0) missH++; });
       for (let j2 = 0; j2 < ps.length; j2++) if (ah.asg.indexOf(j2) < 0 && !(sk && sk[j2] != null)) hardXH++;
@@ -501,7 +549,7 @@ const SB = (function () {
     const a0 = alignSel(ps, exp, ps[j0] - exp[0], tol, sk), ev0 = evalAsg(ps, exp, ps[j0] - exp[0], a0.asg, tol);
     const use = (ev0.ok >= ev.ok) ? { ev: ev0, base: ps[j0] - exp[0], asg: a0.asg } : { ev, base: best.base, asg: best.a.asg };
     // 最終配對:基準沿用已核准的選擇,配對用誠實全域對齊(單一事實來源,無個案補丁)
-    const fin = align(ps, exp, use.base, tol);
+    const fin = align(ps, exp, use.base, tol, null, sh);
     const asgF = fixRunMissing(fin.asg.slice(), segs, exp);
     // 唱偏落點(單一來源 = 本次配對,不再有 missDiag 另算):配上但偏差 >0.75 半音、且實測音高落在
     // 另一個目標音 1.2 半音內 → 呈現附「音跑到(接近)X 的位置」;落點差距 >0.5 加「接近」。
@@ -525,7 +573,7 @@ const SB = (function () {
     const used = asgF.filter(x => x >= 0).length;
     // 滑音殘段(被略過的短段)不算進「聽到幾個音」與「多了幾個」
     let bl = 0; segs.forEach((sg, j) => { if (asgF.indexOf(j) >= 0) return; if (sg.dur <= 0.16 && j > 0 && j < segs.length - 1 && sg.m >= Math.min(segs[j - 1].m, segs[j + 1].m) - 1.5 && sg.m <= Math.max(segs[j - 1].m, segs[j + 1].m) + 1.5) bl++; });
-    res.count = segs.length - bl;
+    res.count = Math.max(segs.length - bl, asgF.filter(x => x >= 0).length); // 共享段(一段兩音)時以配上音數為準
     res.extra = Math.max(0, res.count - used);
     res.allOk = evF.ok === N; return res;
   }
@@ -604,16 +652,23 @@ const SB = (function () {
     let g0 = grade(segs, exp), recov = [], asrSplit = false;
     // 語音辨識聽到的唱名數 >= 題目音數、段數看似夠卻仍有缺音:試把最長且音高平穩的段從能量最低處切成兩段。
     // (同音連唱併成一段、又有雜段占名額時段數會「看起來夠」;只有配對正確音數嚴格增加才採用。Ray 12-03 末音缺漏案)
-    if (opt && opt.asrCount >= exp.length && g0.notes.some(n => n.missing)) {
-      let bk = -1;
-      const medDur = median(segs.map(x => x.dur));
+    // v13.1 重複音通則:缺的音若與相鄰目標同音(重複音),即使沒有 ASR 數也嘗試切黏段
+    const repMiss = g0.notes.some((n2, i2) => n2.missing && ((i2 > 0 && exp[i2 - 1] === exp[i2]) || (i2 + 1 < exp.length && exp[i2 + 1] === exp[i2])));
+    if (g0.notes.some(n => n.missing) && ((opt && opt.asrCount >= exp.length) || repMiss)) {
+      const bkList = [];
       segs.forEach((x, k) => {
         if (!x.ms || x.ms.length < 24 || x.dur < 0.5) return;
-        if (x.dur < 1.6 * medDur) return; // 12-04 v13:只切「明顯比多數段長」的段(同音連唱黏段約兩倍長);一般長度的段切開會憑空造音(t_fix10 c1:辨識多算時把一個音切成兩個)
+        // 局部節奏(Ray 9:47:唱速大致均勻):只與相鄰 ±2 段比長度,容忍漸慢漸快
+        const near = []; for (let q = Math.max(0, k - 2); q <= Math.min(segs.length - 1, k + 2); q++) if (q !== k) near.push(segs[q].dur);
+        const loc = near.length ? median(near) : x.dur;
+        if (x.dur < 1.6 * loc) return; // 只切「明顯比鄰段長」的段(黏段約兩拍);一般長度的段切開會憑空造音(t_fix10 c1)
         const a = Math.floor(x.ms.length * 0.1), b = Math.ceil(x.ms.length * 0.9), mid = x.ms.slice(a, b);
         if (Math.max.apply(null, mid) - Math.min.apply(null, mid) > 0.35) return;
-        if (bk < 0 || x.dur > segs[bk].dur) bk = k;
+        bkList.push(k);
       });
+      bkList.sort((p, q) => segs[q].dur - segs[p].dur);
+      for (let bki = 0; bki < Math.min(3, bkList.length) && g0.notes.some(n => n.missing); bki++) {
+      const bk = bkList[bki];
       if (bk >= 0) {
         const x = segs[bk], L = x.ms.length;
         const sm2 = x.rs.map((v, i) => { let t = 0, nn = 0; for (let j = Math.max(0, i - 2); j <= Math.min(L - 1, i + 2); j++) { t += x.rs[j]; nn++; } return t / nn; });
@@ -622,6 +677,7 @@ const SB = (function () {
         const trial = segs.slice(); trial.splice(bk, 1, cut2(0, bi), cut2(bi, L));
         const g1 = grade(trial, exp);
         if (g1.notes.filter(n2 => n2.missing).length < g0.notes.filter(n2 => n2.missing).length && g1.notes.filter(n2 => n2.ok).length >= g0.notes.filter(n2 => n2.ok).length) { segs = trial; g0 = g1; asrSplit = true; } // 12-04 v13:缺音變少且正確數不減即採用(單音連唱黏音可復原成如實不準)
+      }
       }
     }
     // 語音辨識聽到的唱名數 >= 題目音數、但還有音沒配上:把「被清理丟掉」的原始段加回去試試;只有「配對正確的音數嚴格增加」才採用

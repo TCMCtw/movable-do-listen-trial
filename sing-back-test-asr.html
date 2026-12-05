@@ -149,7 +149,7 @@
     </div>
     <canvas id="chart" hidden></canvas>
     <div class="cap" id="chartcap" hidden>灰線＝音高刻度(像五線譜的線);短亮線＝每個音的正確音高;色塊＝這個音可偏高偏低的範圍(±0.5 半音),點在色塊內算準(綠),在色塊外算不準(紅)。整句慢慢偏高或偏低時判定會放寬,綠點也可能落在色塊外。<br><span style="color:#8FA3A0">Gray lines are the pitch grid, like staff lines. Each short bright line is a note's exact pitch. The band shows how far above or below a note still counts (±0.5 semitone): a dot inside the band is in tune (green), outside is off (red). If the whole phrase drifts gradually, scoring is lenient, so a green dot can sit outside the band.</span></div>
-    <details id="dbg" hidden style="margin:8px 0"><summary style="cursor:pointer;color:var(--muted);font-size:13px">除錯資訊(有問題時截圖給我們)</summary><pre id="dbgtxt" style="white-space:pre-wrap;word-break:break-all;font-size:11px;color:#cfe0dd;background:#1a2a32;border-radius:8px;padding:8px;margin:6px 0"></pre><div class="controls"><button type="button" class="btn" id="cpdbg" style="font-size:13px;padding:5px 10px">複製這些資訊</button><a class="btn" id="dlwav" style="font-size:13px;padding:5px 10px;text-decoration:none">下載這次錄音(wav)</a></div></details>
+    <details id="dbg" hidden style="margin:8px 0"><summary style="cursor:pointer;color:var(--muted);font-size:13px">除錯資訊(有問題時截圖給我們)</summary><pre id="dbgtxt" style="white-space:pre-wrap;word-break:break-all;font-size:11px;color:#cfe0dd;background:#1a2a32;border-radius:8px;padding:8px;margin:6px 0"></pre><div class="controls"><button type="button" class="btn" id="cpdbg" style="font-size:13px;padding:5px 10px">複製這些資訊</button><a class="btn" id="dlwav" style="font-size:13px;padding:5px 10px;text-decoration:none">下載這次錄音(wav)</a></div><div id="rechist" style="font-size:13px;color:var(--muted);margin-top:6px"></div></details>
     <div class="controls" id="listenrow" hidden>
       <button type="button" class="btn" id="playmine">🔊 聽我唱的</button>
       <button type="button" class="btn" id="demo">▶ 聽示範</button>
@@ -161,7 +161,7 @@
       <button type="button" class="btn" id="nextq" hidden>下一題</button>
     </div>
   </div>
-  <footer>語音辨識實驗版 build 2026-12-04 v13.1(重複音一段兩音/下滑尾音高取主體/滑音過渡段不占名額/麥克風暫停自動重試),只給測試使用。</footer>
+  <footer>語音辨識實驗版 build 2026-12-05 v14(整軌強制對位補缺音,缺音變少且正確不減才採用/缺音措辭:真沒聲音才說沒聽到/自動保留最近5次錄音),只給測試使用。</footer>
 </div>
 <script>
 // ===== 唱名唱回去:音高追蹤、切音、相對音高評分(純函式,可在 node 測試)=====
@@ -631,6 +631,90 @@ const SB = (function () {
   }
   // 唱名文字 -> 音節數
   function countSolfege(text) { return parseSolfegeSeq(text).length; }
+// v14 方案1:題目當地圖的整軌強制對位(不先切段)。只在 analyze 裡當缺音補救用,採用與否由 analyze 的通則把關。
+  function forceAlign(tr, exp, tol) {
+    tol = tol || 0.5;
+    const N = exp.length, fr0 = tr.fr;
+    if (!fr0.length || !N) return null;
+    // 降取樣到 ~30ms:3 幀併 1(10ms hop)
+    const G = 3, cells = [];
+    for (let i = 0; i < fr0.length; i += G) {
+      const grp = fr0.slice(i, i + G), vs = grp.filter(f => f.v && isFinite(f.m));
+      cells.push({ t: grp[0].t, v: vs.length > 0, m: vs.length ? median(vs.map(f => f.m)) : NaN, rms: grp.reduce((a, f) => a + f.rms, 0) / grp.length });
+    }
+    let i0 = -1; for (let i = 0; i < cells.length; i++) if (cells[i].v) { i0 = i; break; }
+    let i1 = cells.length - 1; while (i1 >= 0 && !cells[i1].v) i1--;
+    if (i0 < 0 || i1 - i0 < 6 * N) return null;
+    const region = cells.slice(Math.max(0, i0 - 1), i1 + 2);
+    const F = region.length;
+    const SKIP = 0.5, UNV = 0.6, NOTEC = 1.0, MINL = 4, MAXL = 100;
+    // 候選基準:每個有聲 cell × 每個題目音 → fold12 直方圖取前幾名
+    const hist = {};
+    region.forEach(c => { if (!c.v) return; exp.forEach(e => { const k2 = Math.round(fold12(c.m - e) * 4) / 4; hist[k2] = (hist[k2] || 0) + 1; }); });
+    const candB = Object.keys(hist).sort((a, b) => hist[b] - hist[a]).slice(0, 6).map(Number);
+    if (!candB.length) return null;
+    let bestAll = null;
+    candB.forEach(baseQ => {
+      // 每個音符位置的前綴和:noteCost O(1)
+      const P = [];
+      for (let k = 0; k < N; k++) {
+        const row = [0]; const tgt = baseQ + exp[k];
+        for (let q = 0; q < F; q++) { const c = region[q]; row.push(row[q] + (c.v ? Math.min(Math.abs(fold12(c.m - tgt)), 2.5) : UNV)); }
+        P.push(row);
+      }
+      const dp = [], bk = [];
+      for (let k = 0; k <= N; k++) { dp.push(new Array(F + 1).fill(Infinity)); bk.push(new Array(F + 1).fill(-2)); }
+      dp[0][0] = 0;
+      for (let j = 1; j <= F; j++) { dp[0][j] = dp[0][j - 1] + SKIP; bk[0][j] = -1; }
+      for (let k = 1; k <= N; k++) {
+        for (let j = 1; j <= F; j++) {
+          let bst = dp[k][j - 1] + SKIP, bb = -1;
+          const lo = Math.max(0, j - MAXL), hi = j - MINL;
+          for (let b = hi; b >= lo; b--) {
+            if (dp[k - 1][b] === Infinity) continue;
+            const c = dp[k - 1][b] + NOTEC + P[k - 1][j] - P[k - 1][b];
+            if (c < bst) { bst = c; bb = b; }
+          }
+          dp[k][j] = bst; bk[k][j] = bb;
+        }
+      }
+      if (!bestAll || dp[N][F] < bestAll.cost) bestAll = { cost: dp[N][F], bk };
+    });
+    // 回溯
+    const spans = new Array(N).fill(null);
+    let k = N, j = F;
+    while (k > 0 && j > 0) { const b = bestAll.bk[k][j]; if (b < 0) { j--; continue; } spans[k - 1] = [b, j]; k--; j = b; }
+    if (k > 0 || spans.some(s => !s)) return null;
+    // 證據檢查 + 段落摘要(與 segment() 同原則:中段 20-85% 窗、音量加權中位數)
+    const nf = tr.gate;
+    const segs = [];
+    for (let i = 0; i < N; i++) {
+      const b = spans[i][0], jj = spans[i][1];
+      const cs = region.slice(b, jj);
+      const vv = cs.filter(c => c.v);
+      const t0 = cs[0].t, t1 = cs[cs.length - 1].t + 0.03;
+      if (vv.length / cs.length < 0.45) continue; // 證據不足 → 留缺音
+      const mr = vv.reduce((a, c) => a + c.rms, 0) / vv.length;
+      if (mr < 1.2 * nf) continue; // 太小聲 → 留缺音
+      const ms = [], rs = [], ts = [];
+      cs.forEach(c => { if (c.v) { ms.push(c.m); rs.push(c.rms); ts.push(c.t); } });
+      const L = ms.length, a = Math.floor(L * 0.2), b2 = Math.max(a + 1, Math.ceil(L * 0.85));
+      const pr = ms.slice(a, b2).map((v2, q) => [v2, rs.slice(a, b2)[q]]).sort((p, q) => p[0] - q[0]);
+      let tw = 0; pr.forEach(p => tw += p[1]); let cw = 0, mm = pr.length ? pr[pr.length - 1][0] : NaN;
+      for (let q = 0; q < pr.length; q++) { cw += pr[q][1]; if (cw >= tw / 2) { mm = pr[q][0]; break; } }
+      // 同音連唱、邊界緊鄰且無能量凹陷:標「不確定是兩下」(中性,不判錯)
+      let splitUnsure = false;
+      if (i > 0 && exp[i] === exp[i - 1] && spans[i - 1] && spans[i - 1][1] === b) {
+        const pkL = Math.max.apply(null, region.slice(Math.max(0, b - 12), b).map(c => c.rms).concat([0]));
+        const pkR = Math.max.apply(null, region.slice(b, Math.min(F, b + 12)).map(c => c.rms).concat([0]));
+        const vmin = Math.min.apply(null, region.slice(Math.max(0, b - 3), Math.min(F, b + 3)).map(c => c.rms));
+        if (!(vmin < 0.7 * Math.min(pkL, pkR))) splitUnsure = true;
+      }
+      segs.push({ t0, t1, dur: t1 - t0 + 0.02, m: mm, n: ms.length, rs, ts, ms, forced: true, splitUnsure, noteIdx: i });
+    }
+    return segs.length ? segs : null;
+  }
+
   function analyze(x, sr, exp, opt) {
     const tr = track(x, sr, opt && opt.tone ? [opt.tone.t0, opt.tone.t1] : null);
     let mask = opt && opt.tone ? toneMask(tr, opt.tone) : null;
@@ -689,10 +773,35 @@ const SB = (function () {
         if (ok1 > ok0 && miss1 < g0.notes.filter(n => n.missing).length) { segs = trial; g0 = g1; recov.push(c); } // 補段維持嚴格:靜音間隙段不該因放寬被補成音(t_fix10 c1)
       }
     }
-    return { tr, raw, segs, g: g0, mask, quietAdded: fq.added, relaxed, leak, recovered: recov, asrSplit };
+
+    // v14 方案1:仍有缺音時,用題目當地圖對整條音高軌跡做強制對位;通則:缺音變少、正確不減、不憑空造音才採用
+    let forced = false;
+    if (g0.notes.some(n => n.missing)) {
+      const fa = forceAlign(tr, exp, 0.5);
+      if (fa && fa.length) {
+        const g1 = grade(fa, exp);
+        const miss0 = g0.notes.filter(n => n.missing).length, miss1 = g1.notes.filter(n => n.missing).length;
+        const ok0 = g0.notes.filter(n => n.ok).length, ok1 = g1.notes.filter(n => n.ok).length;
+        const wrong0 = g0.notes.filter(n => !n.ok && !n.missing).length, wrong1 = g1.notes.filter(n => !n.ok && !n.missing).length;
+        let fabricated = false;
+        if (wrong1 > wrong0) {
+          // 缺→錯 的音:段必須落在 v13 沒有涵蓋的時間區(與所有舊段重疊 <=40%)。
+          // 從舊段切出來的碎片被判成「唱偏」是憑空造音(真唱偏的音有自己的時間位置,不會整個躺在別的段裡)。
+          g1.notes.forEach(n => {
+            if (n.ok || n.missing || n.seg == null || n.seg < 0) return;
+            if (g0.notes[n.i] && !g0.notes[n.i].missing) return; // 該音本來就配上(非新增錯音)
+            const s2 = fa[n.seg]; let mo = 0;
+            segs.forEach(o => { const ov = Math.max(0, Math.min(s2.t1, o.t1) - Math.max(s2.t0, o.t0)) / Math.max(0.02, s2.t1 - s2.t0); if (ov > mo) mo = ov; });
+            if (mo > 0.4) fabricated = true;
+          });
+        }
+        if (miss1 < miss0 && ok1 >= ok0 && !fabricated) { segs = fa; g0 = g1; forced = true; }
+      }
+    }
+    return { tr, raw, segs, g: g0, mask, quietAdded: fq.added, relaxed, leak, recovered: recov, asrSplit, forced };
   }
   // 錄音中即時用:最近一幀是否有聲
-  return { track, segment, fillQuiet, countSolfege, parseSolfegeSeq, cleanSegs, grade, analyze, toneMask, toMidi, fold12, median, betweenDiag };
+  return { track, segment, fillQuiet, forceAlign, countSolfege, parseSolfegeSeq, cleanSegs, grade, analyze, toneMask, toMidi, fold12, median, betweenDiag };
 })();
 
 
@@ -1080,10 +1189,17 @@ function show(A, exp) {
     });
     notes.filter(n => n.missing && !bd.byTarget[n.i]).slice(0, 3).forEach(n => {
       if (A.g.count < N) return; // 段數不足時,上面已有「只聽到 N 個音」的說明
-      lines.push('第 ' + (n.i + 1) + ' 個音 ' + sylOf(cur.o[n.i]) + ':這個音我沒抓到(沒聽到,或太短、太小聲)。' + (A.recovered && A.recovered.length ? '' : ''));
+      // v14 方案2:不確定不再說「沒抓到」。該音前後(鄰近已配對的音之間)若有人聲→太小聲/太短,不能確定;完全沒聲音才說沒聽到
+      let pT = 0, nT = Infinity;
+      notes.forEach(o2 => { if (o2.missing || o2.seg == null || o2.seg < 0 || !A.segs[o2.seg]) return; if (o2.i < n.i) pT = Math.max(pT, A.segs[o2.seg].t1); if (o2.i > n.i) nT = Math.min(nT, A.segs[o2.seg].t0); });
+      if (!isFinite(nT) || nT <= pT) nT = pT + 0.9;
+      const vf = A.tr.fr.filter(f => f.v && f.t >= pT - 0.05 && f.t <= nT + 0.05).length;
+      lines.push('第 ' + (n.i + 1) + ' 個音 ' + sylOf(cur.o[n.i]) + ':' + (vf >= 8 ? '這個音我有聽到一點聲音,但太小聲或太短,我不能確定,這題不算錯。' : '這個音我沒聽到。'));
     });
   }
   if (g.allOk && g.extra > 0) lines.push('<span class="cap">(另外多聽到 ' + g.extra + ' 個雜音或短音,我先忽略了。)</span>');
+  { const us = notes.filter(n => !n.missing && n.seg >= 0 && A.segs[n.seg] && A.segs[n.seg].splitUnsure).map(n => n.i + 1);
+    if (us.length) lines.push('<span class="cap">(第 ' + us.join('、') + ' 個音和前後的音連在一起,我不能確定是不是分開唱的,先照音高算,不影響對錯。)</span>'); }
   if (notes.some(n => !n.missing && n.ok && n.octave !== g.medOct)) lines.push('<span class="cap">(有些音跳了八度,音名是對的,不算錯。)</span>'); // 相對旋律八度中位數:整段都低/高八度不算跳,只有偏離主旋律八度的音才算
   $('verdict').innerHTML = lines.join('<br>');
   // 參考音提醒(不影響對錯)
@@ -1195,6 +1311,12 @@ function wavBlob(x, sr) {
   return new Blob([out.buffer], { type: 'audio/wav' });
 }
 let dbgData = '';
+const recHist = []; // v14:自動保留最近 5 次錄音(只在本機記憶體,重新整理即消失)
+function renderRecHist() {
+  const d = $('rechist'); if (!d) return;
+  if (!recHist.length) { d.innerHTML = ''; return; }
+  d.innerHTML = '最近錄音(自動留 5 次): ' + recHist.map((r, i) => '<a href="' + r.u + '" download="' + r.nm + '" style="color:#2FBFAA;margin-right:10px">' + (i + 1) + '. ' + r.tm + '</a>').join('');
+}
 function buildDebug() {
   const L = window.__last; if (!L) return; const A = L.A, g = A.g, exp = L.cur.o.map(o => o - L.cur.o[0]); const f2 = v => isFinite(v) ? (Math.round(v * 100) / 100).toFixed(2) : '-';
   const t = [];
@@ -1203,7 +1325,7 @@ function buildDebug() {
   if (L.cfgNow.ref !== 'none') t.push('參考音: ' + (L.refDbg && L.refDbg.ok ? '已播出(點擊後 ' + L.refDbg.lag + 'ms 開始)' : '播不出來') + (A.mask ? ' · 遮蔽錄音 ' + f2(A.mask.t0) + '~' + f2(A.mask.t1) + ' 秒' : ' · 錄音中未發現參考音,未遮蔽'));
   const st = L.info.settings || {}; t.push('麥克風設定 EC=' + st.echoCancellation + ' NS=' + st.noiseSuppression + ' AGC=' + st.autoGainControl + ' rate=' + st.sampleRate);
   const vf = A.tr.fr.filter(a => a.v).length; t.push('音高幀 ' + A.tr.fr.length + ' 有聲 ' + vf + ' (' + Math.round(100 * vf / Math.max(1, A.tr.fr.length)) + '%) · 能量門檻 ' + f2(A.tr.gate * 1000) + '‰');
-  { const q = L.asr || {}; t.push('語音辨識: ' + (q.status || '-') + ' · 文字「' + (q.text || '') + '」· 序列「' + ((q.seq || []).join(' ')) + '」· 唱名數 ' + (q.count >= 0 ? q.count : '-') + ' · 題目 ' + L.cur.o.length + ' · 偵測段數 ' + A.segs.length + (A.relaxed ? ' · 已用辨識數放寬補收' : '') + (A.asrSplit ? ' · 已用辨識輔助切分' : '') + (A.quietAdded && A.quietAdded.length ? ' · 補收 ' + A.quietAdded.length : '')); }
+  { const q = L.asr || {}; t.push('語音辨識: ' + (q.status || '-') + ' · 文字「' + (q.text || '') + '」· 序列「' + ((q.seq || []).join(' ')) + '」· 唱名數 ' + (q.count >= 0 ? q.count : '-') + ' · 題目 ' + L.cur.o.length + ' · 偵測段數 ' + A.segs.length + (A.relaxed ? ' · 已用辨識數放寬補收' : '') + (A.asrSplit ? ' · 已用辨識輔助切分' : '') + (A.forced ? ' · 已用整軌強制對位' : '') + (A.quietAdded && A.quietAdded.length ? ' · 補收 ' + A.quietAdded.length : '')); }
   t.push('題目 ' + L.cur.o.map(sylOf).join(' ') + ' · 期待(相對第一音半音) ' + exp.join(' '));
   t.push('偵測到 ' + A.segs.length + ' 個音(原始切出 ' + A.raw.length + ' 段);基準 do=' + f2(g.base) + ' MIDI' + (g.firstBase ? '(第一個音)' : '(以最吻合的音推算)') + ',漂移 ' + f2(g.slope) + '/音');
   t.push('#  時間(s)   MIDI   對基準  音量‰  對應題目  誤差');
@@ -1213,7 +1335,13 @@ function buildDebug() {
   t.push('音高軌跡(每 0.05 秒 MIDI,.=沒聲音): ' + tr);
   if (micFailLog.length) { t.push('麥克風啟動失敗紀錄:'); micFailLog.forEach(s => t.push('  ' + s)); }
   dbgData = t.join('\n'); $('dbgtxt').textContent = dbgData; $('dbg').hidden = false;
-  if (L.xAll && L.xAll.length) { const u = URL.createObjectURL(wavBlob(L.xAll, L.sr)); $('dlwav').href = u; $('dlwav').download = 'sing-back-' + Date.now() + '.wav'; }
+  if (L.xAll && L.xAll.length) {
+    const u = URL.createObjectURL(wavBlob(L.xAll, L.sr)), nm = 'sing-back-' + Date.now() + '.wav';
+    $('dlwav').href = u; $('dlwav').download = nm;
+    recHist.unshift({ u, nm, tm: new Date().toLocaleTimeString('zh-TW', { hour12: false }) });
+    while (recHist.length > 5) { const r = recHist.pop(); try { URL.revokeObjectURL(r.u); } catch (e) {} }
+    renderRecHist();
+  }
 }
 // 說明區中/英切換:預設中文,一次只顯示一種,localStorage 記住選擇(與聽辨/Sing-along 同一套 try/catch 作法,LINE 內建瀏覽器可用,不需登入)
 (function () {

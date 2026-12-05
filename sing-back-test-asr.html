@@ -161,7 +161,7 @@
       <button type="button" class="btn" id="nextq" hidden>下一題</button>
     </div>
   </div>
-  <footer>語音辨識實驗版 build 2026-12-05 v14.1(整軌強制對位補缺音;小聲/氣聲收尾音用放寬人聲證據補救,只在不影響其他音時採用/缺音措辭:真沒聲音才說沒聽到/自動保留最近5次錄音),只給測試使用。</footer>
+  <footer>語音辨識實驗版 build 2026-12-05 v14.2(整軌強制對位補缺音:收尾下滑尾併回+下滑不算音高+每音至少一個有聲錨點+只補缺音不重排/缺音措辭:真沒聲音才說沒聽到/自動保留最近5次錄音),只給測試使用。</footer>
 </div>
 <script>
 // ===== 唱名唱回去:音高追蹤、切音、相對音高評分(純函式,可在 node 測試)=====
@@ -212,7 +212,8 @@ const SB = (function () {
     // v14.1:放寬人聲旗標(只給 forceAlign 用,切段的 f.v 不動)。收尾小聲/氣聲的音:NSDF 已正規化,音高仍鎖得準,
     // 但 rms 常只有底噪 1.5~2.5 倍、clarity 0.5~0.8,過不了 3nf 閘與 0.8~0.9 清晰度 → 整音消失(Ray 12-05 末音沒抓到案)。
     // 持續性哼聲噪音會把底噪 nf 本身墊高(1.3nf 自然排除);純雜訊幀 clarity 多在 0.2 以下(0.45 排除)。
-    const qgate = Math.max(0.0003, Math.min(1.3 * nf, 0.3 * p90));
+    // v14.2:qgate 硬地板放寬為底噪 10 倍(極乾淨錄音時 0.0003 會把收尾小聲音整個吃掉;吵雜錄音 10nf>0.0003,行為不變)。只影響 forceAlign 弱幀路徑,切段不變(Ray 12-05 末音案)
+    const qgate = Math.max(Math.min(0.0003, 10 * nf), Math.min(1.3 * nf, 0.3 * p90));
     fr.forEach(f => { f.vq = !f.v && isFinite(f.m) && f.rms >= qgate && f.cl >= 0.45; });
     return { fr, gate, qgate, nf, hopS: hop / sr };
   }
@@ -670,6 +671,9 @@ const SB = (function () {
         P.push(row);
       }
       const dp = [], bk = [];
+      // v14.2:有聲 cell 前綴計數——音的 span 至少要含 1 個有聲 cell,否則 DP 會把缺音塞進純間隙(代價 4*UNV 最便宜),
+      // 佔掉位置又過不了證據檢查,反而比原本多缺(Ray 12-05 錄音 note4 被放到 3.41-3.53 無聲處案)
+      const VC = [0]; for (let q = 0; q < F; q++) VC.push(VC[q] + (region[q].v ? 1 : 0));
       for (let k = 0; k <= N; k++) { dp.push(new Array(F + 1).fill(Infinity)); bk.push(new Array(F + 1).fill(-2)); }
       dp[0][0] = 0;
       for (let j = 1; j <= F; j++) { dp[0][j] = dp[0][j - 1] + SKIP; bk[0][j] = -1; }
@@ -679,6 +683,7 @@ const SB = (function () {
           const lo = Math.max(0, j - MAXL), hi = j - MINL;
           for (let b = hi; b >= lo; b--) {
             if (dp[k - 1][b] === Infinity) continue;
+            if (VC[j] - VC[b] < 1) continue; // 純無聲 span 不算放置
             const c = dp[k - 1][b] + NOTEC + P[k - 1][j] - P[k - 1][b];
             if (c < bst) { bst = c; bb = b; }
           }
@@ -697,15 +702,34 @@ const SB = (function () {
     const segs = [];
     for (let i = 0; i < N; i++) {
       const b = spans[i][0], jj = spans[i][1];
-      const cs = region.slice(b, jj);
+      // v14.2 收尾尾音併回:收尾下滑的 cell 音高代價高,DP 會把它們當 SKIP 丟在 span 外,但它們是這個音的一部分。
+      // 併回條件:緊鄰 span 尾、有聲、能量遞減(收尾特徵;下一音的起音能量會上升,不會被誤併),最多 8 cell,不跨過下一音。
+      let jEnd = jj;
+      const nxt = i + 1 < N && spans[i + 1] ? spans[i + 1][0] : F;
+      while (jEnd < nxt && jEnd - jj < 8 && region[jEnd].v && region[jEnd].rms <= 1.1 * region[jEnd - 1].rms) jEnd++;
+      const cs = region.slice(b, jEnd);
       const vv = cs.filter(c => c.v);
       const wk = cs.filter(c => c.weak).length;
       const t0 = cs[0].t, t1 = cs[cs.length - 1].t + 0.03;
       if ((vv.length - wk + 0.6 * wk) / cs.length < 0.4) continue; // 證據不足 → 留缺音(放寬幀只算 0.6 分)
       const mr = vv.reduce((a, c) => a + c.rms, 0) / vv.length;
       if (mr < 1.2 * nf) continue; // 太小聲 → 留缺音
-      const ms = [], rs = [], ts = [];
+      let ms = [], rs = [], ts = [];
       cs.forEach(c => { if (c.v) { ms.push(c.m); rs.push(c.rms); ts.push(c.t); } });
+      // v14.2 收尾下滑修剪(cell 版):尾段單向滑離「起始主體」>=1.0 半音、>=2 cell、且能量遞減(收尾動作;真的換音能量會維持或上升),
+      // 該尾段不計入音高。起始主體=前 40% 有聲 cell 的中位數——收尾下滑常佔整音一半以上,中段錨點會跟著尾巴一起掉(Ray 12-05 末音 47.4→44.3 案)。
+      // 音高穩定的音、整音都唱偏的音不會觸發,行為不變(與 segment() 下滑尾修剪同一通則,錨點不同:那裡切出的段較長,中段錨點可靠)。
+      if (ms.length >= 4) {
+        const hN = Math.max(2, Math.ceil(ms.length * 0.4));
+        const bm = median(ms.slice(0, hN));
+        let kk = ms.length - 1, dir = 0;
+        while (kk >= hN) { const d = ms[kk] - bm; if (Math.abs(d) < 1.0) break; const sd = d > 0 ? 1 : -1; if (dir && sd !== dir) break; dir = sd; kk--; }
+        const tl = ms.length - 1 - kk;
+        if (tl >= 2 && ms.length - tl >= 2) {
+          let dec = true; for (let q = kk + 1; q < ms.length; q++) if (rs[q] > 1.15 * rs[kk]) { dec = false; break; }
+          if (dec) { ms = ms.slice(0, kk + 1); rs = rs.slice(0, kk + 1); ts = ts.slice(0, kk + 1); }
+        }
+      }
       const L = ms.length, a = Math.floor(L * 0.2), b2 = Math.max(a + 1, Math.ceil(L * 0.85));
       const pr = ms.slice(a, b2).map((v2, q) => [v2, rs.slice(a, b2)[q]]).sort((p, q) => p[0] - q[0]);
       let tw = 0; pr.forEach(p => tw += p[1]); let cw = 0, mm = pr.length ? pr[pr.length - 1][0] : NaN;
@@ -791,27 +815,52 @@ const SB = (function () {
     }
 
     // v14 方案1:仍有缺音時,用題目當地圖對整條音高軌跡做強制對位;通則:缺音變少、正確不減、不憑空造音才採用
+    // v14.2 選擇性補缺:強制對位的段只用來補「原本缺的音」,已配上的音維持原段——整串換成 fa 段重排會讓原本判對的音
+    // 在重新配基準時翻轉成錯(對→錯),違反「正確不減」(Ray 12-05 錄音 note4 sol 案)。採用條件加「對→錯翻轉保護」。
     let forced = false;
     if (g0.notes.some(n => n.missing)) {
       const fa = forceAlign(tr, exp, 0.5);
       if (fa && fa.length) {
-        const g1 = grade(fa, exp);
-        const miss0 = g0.notes.filter(n => n.missing).length, miss1 = g1.notes.filter(n => n.missing).length;
-        const ok0 = g0.notes.filter(n => n.ok).length, ok1 = g1.notes.filter(n => n.ok).length;
-        const wrong0 = g0.notes.filter(n => !n.ok && !n.missing).length, wrong1 = g1.notes.filter(n => !n.ok && !n.missing).length;
+        const missIdx = new Set(g0.notes.filter(n => n.missing).map(n => n.i));
+        const add = fa.filter(s2 => s2.noteIdx != null && missIdx.has(s2.noteIdx));
+        // 補的段若大部分躺在既有段上(>40% 重疊),是既有段的碎片,不是缺的音 → 不補
+        const frag = add.some(s2 => segs.some(o => Math.max(0, Math.min(s2.t1, o.t1) - Math.max(s2.t0, o.t0)) / Math.max(0.02, s2.t1 - s2.t0) > 0.4));
+        const segs2 = (!frag && add.length) ? segs.concat(add).sort((p, q) => p.t0 - q.t0) : null;
+        const g1 = segs2 ? grade(segs2, exp) : null;
+        const miss0 = g0.notes.filter(n => n.missing).length, miss1 = g1 ? g1.notes.filter(n => n.missing).length : 99;
+        const ok0 = g0.notes.filter(n => n.ok).length, ok1 = g1 ? g1.notes.filter(n => n.ok).length : 0;
+        const wrong0 = g0.notes.filter(n => !n.ok && !n.missing).length, wrong1 = g1 ? g1.notes.filter(n => !n.ok && !n.missing).length : 0;
+        let flip = false; // 對→錯翻轉:原本判對的音在新評分下變錯
+        if (g1) g1.notes.forEach(n => { if (g0.notes[n.i] && g0.notes[n.i].ok && !n.ok) flip = true; });
         let fabricated = false;
-        if (wrong1 > wrong0) {
-          // 缺→錯 的音:段必須落在 v13 沒有涵蓋的時間區(與所有舊段重疊 <=40%)。
-          // 從舊段切出來的碎片被判成「唱偏」是憑空造音(真唱偏的音有自己的時間位置,不會整個躺在別的段裡)。
+        if (g1 && wrong1 > wrong0) {
           g1.notes.forEach(n => {
             if (n.ok || n.missing || n.seg == null || n.seg < 0) return;
-            if (g0.notes[n.i] && !g0.notes[n.i].missing) return; // 該音本來就配上(非新增錯音)
-            const s2 = fa[n.seg]; let mo = 0;
+            if (g0.notes[n.i] && !g0.notes[n.i].missing) return;
+            const s2 = segs2[n.seg]; let mo = 0;
             segs.forEach(o => { const ov = Math.max(0, Math.min(s2.t1, o.t1) - Math.max(s2.t0, o.t0)) / Math.max(0.02, s2.t1 - s2.t0); if (ov > mo) mo = ov; });
             if (mo > 0.4) fabricated = true;
           });
         }
-        if (miss1 < miss0 && ok1 >= ok0 && !fabricated) { segs = fa; g0 = g1; forced = true; }
+        if (g1 && miss1 < miss0 && ok1 >= ok0 && !fabricated && !flip) { segs = segs2; g0 = g1; forced = true; }
+        if (!forced) {
+          // 後備:整串替換(同音連唱黏段等需要「重排既有段」才能補缺的情形,選擇性補缺的重疊保護會擋下它)。
+          // 採用通則相同:缺音變少、正確不減、不憑空造音、對→錯不翻轉。
+          const g2 = grade(fa, exp);
+          const m2 = g2.notes.filter(n => n.missing).length, o2 = g2.notes.filter(n => n.ok).length, w2 = g2.notes.filter(n => !n.ok && !n.missing).length;
+          let flip2 = false; g2.notes.forEach(n => { if (g0.notes[n.i] && g0.notes[n.i].ok && !n.ok) flip2 = true; });
+          let fab2 = false;
+          if (w2 > wrong0) {
+            g2.notes.forEach(n => {
+              if (n.ok || n.missing || n.seg == null || n.seg < 0) return;
+              if (g0.notes[n.i] && !g0.notes[n.i].missing) return;
+              const s2 = fa[n.seg]; let mo = 0;
+              segs.forEach(o => { const ov = Math.max(0, Math.min(s2.t1, o.t1) - Math.max(s2.t0, o.t0)) / Math.max(0.02, s2.t1 - s2.t0); if (ov > mo) mo = ov; });
+              if (mo > 0.4) fab2 = true;
+            });
+          }
+          if (m2 < miss0 && o2 >= ok0 && !fab2 && !flip2) { segs = fa; g0 = g2; forced = true; }
+        }
       }
     }
     return { tr, raw, segs, g: g0, mask, quietAdded: fq.added, relaxed, leak, recovered: recov, asrSplit, forced };

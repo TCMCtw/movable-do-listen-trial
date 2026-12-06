@@ -102,20 +102,20 @@
     <span class="badge">測試版 · 不公開 · 用麥克風</span>
   </header>
 
-  <div class="card">
-    <h2>這一頁練什麼<button id="langbtn" type="button">EN</button></h2>
+  <div class="card" id="manual">
+    <h2>這一頁練什麼 · 說明書 Guide<button id="langbtn" type="button">EN</button></h2>
     <div id="ccZh">
+    <div class="note"><b>這一題只檢查相對音高是否準確,唱名只是地圖,不檢查你唱的字。</b>這一頁不使用語音辨識,你的聲音只在你的裝置上處理,不會送出去。</div>
     <div class="note">畫面給你一串唱名(例如 do mi sol do sol mi do),你把它唱出來。音高與評分都在你的手機或電腦裡處理。重點是音與音之間的距離對不對:以你唱的第一個音當作基準,後面每個音和它的距離要符合唱名。</div>
     <div class="note">所以你可以用自己舒服的高度唱,整句高一點或低一個八度都算對。每次唱完都會告訴你哪些音唱準了。沒有及格線,唱得好會慶祝,沒唱好也會告訴你哪裡可以再調整。</div>
     <div class="note">怎麼唱:按「🎤 開始唱」,把唱名從左到右唱完,按「唱完了」。每個音唱慢一點、大約半秒到一秒,唱太快會抓不到。連續唱同一個唱名時,每個音之間請稍微斷開,不要連成一個長音,機器才數得對。結果頁裡,綠點是唱準的音,紅點是偏了的音,旁邊標出高了或低了多少(單位是「半音」,0.5 以內算準);圖上每個音橫線的上下方有淡色帶,就是這個及格範圍;整句慢慢漂移時,帶外也可能是綠的。「聽我唱的」回放自己的錄音,「聽示範」聽正確唱法,有唱錯的音時,「聽錯的音比較」會先播你唱的、再播示範,讓你對照。</div>
-    <div class="note">這個實驗頁會用瀏覽器內建的語音辨識來數你唱了幾個唱名,你唱的聲音可能會送到瀏覽器的辨識服務(iPhone Safari 是 Apple、Chrome 是 Google);辨識不到或不支援時,就只用本機偵測。</div>
     <div class="note">規則:每題七個音,唱名不出 do re mi fa sol la ti。以你唱的第一個音為基準,整句唱高唱低、或差一個八度,都算對。太小聲或太短的音會聽不到,當作沒唱;一口氣連著唱、音與音之間不滑過去,辨識最準。電腦版練習時麥克風會保持開著,離開本頁就關閉。</div>
     </div>
     <div id="ccEn" hidden>
+    <div class="note" lang="en"><b>This exercise only checks whether your relative pitch is accurate. The syllables are just a map; it does not check the words you sing.</b> This page does not use speech recognition. Your voice is processed on your own device and is not sent anywhere.</div>
     <div class="note" lang="en">What this page trains: What this page trains: sight-singing with movable-do solfege. The screen shows a row of syllables, for example do mi sol do sol mi do, and you sing them out loud. Pitch and scoring are handled on your own phone or computer. What counts is the distance between notes: your first sung note becomes the reference, and every later note must land at the right interval from it. Singing the whole row higher, lower, or in another octave is all correct.</div>
     <div class="note" lang="en">How to sing: tap「🎤 開始唱」(Start), sing the syllables left to right, then tap「唱完了」(Done). Sing slowly: holding each note for about half a second to one second works best; fast singing is easy to miss. When the same syllable repeats in a row, separate each one slightly instead of holding one long note, so the detector can count them. In the result, green dots are notes in tune and red dots are off, labeled with how high or low in semitones (within 0.5 counts as in tune); the light band just above and below each note's line marks that in-tune range, and when the whole phrase drifts gradually, a green dot can also fall outside the band.「聽我唱的」replays your recording,「聽示範」plays the model, and when a note is off,「聽錯的音比較」plays your note and then the model so you can compare.</div>
     <div class="note" lang="en">Rules: seven notes per round, using only do re mi fa sol la ti. Notes sung too quietly or too short may not be picked up and count as not sung. Singing in one breath without sliding between notes gives the best detection. On desktop the mic stays on while you practice and turns off when you leave this page.</div>
-    <div class="note" lang="en">This test page uses your browser's built-in speech recognition to count how many syllables you sang, so your singing may be sent to the browser's recognition service (Apple on iPhone Safari, Google on Chrome); if recognition is unsupported or fails, only the on-device detector is used.</div>
     </div>
   </div>
 
@@ -161,7 +161,7 @@
       <button type="button" class="btn" id="nextq" hidden>下一題</button>
     </div>
   </div>
-  <footer>語音辨識實驗版 build 2026-12-06 v14.3(辨識字≥2個明顯不符不算過關/聽不清或無辨識維持音高判定/)v14.2(整軌強制對位補缺音:收尾下滑尾併回+下滑不算音高+每音至少一個有聲錨點+只補缺音不重排/缺音措辭:真沒聲音才說沒聽到/自動保留最近5次錄音),只給測試使用。</footer>
+  <footer>測試版 build 2026-12-06 v14.4(不使用語音辨識,只判相對音高,唱名只是地圖/)v14.2(整軌強制對位補缺音:收尾下滑尾併回+下滑不算音高+每音至少一個有聲錨點+只補缺音不重排/缺音措辭:真沒聲音才說沒聽到/自動保留最近5次錄音),只給測試使用。</footer>
 </div>
 <script>
 // ===== 唱名唱回去:音高追蹤、切音、相對音高評分(純函式,可在 node 測試)=====
@@ -1054,6 +1054,7 @@ function setStatus(t) { $('status').textContent = t; }
 // ---- 語音辨識(實驗):用瀏覽器內建 SpeechRecognition 數唱名;不支援/失敗就當沒有 ----
 function startAsr() {
   const o = { on: false, text: '', count: -1, status: '不支援', ended: true, r: null, t0: performance.now() };
+  o.status = '已停用:只判相對音高'; return o; // v14.4:不使用語音辨識,所有環境判定一致
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) return o;
   if (/Line\//i.test(navigator.userAgent)) { o.status = 'LINE 內建瀏覽器:略過'; return o; }
@@ -1220,8 +1221,8 @@ function show(A, exp) {
   const heardSeq = (window.__last && window.__last.asr && window.__last.asr.seq) || [];
   const expSeq = cur.o.map(sylOf);
   const sylMM = []; // 逐音比對:只有剛好聽清每個音(數量相同)才比;聽不清、數不清的絕不判錯
-  if (heardSeq.length === expSeq.length) heardSeq.forEach((h, i) => { if (h !== expSeq[i]) sylMM.push('第 ' + (i + 1) + ' 個音:題目 ' + expSeq[i] + '、聽到 ' + h); });
-  const sylMismatch = sylMM.length >= 2; // v14.3:聽清每個音(數量相同)且 ≥2 個明顯不符才不算過;單一不符視為辨識雜訊
+  if (false) heardSeq.forEach((h, i) => { if (h !== expSeq[i]) sylMM.push('第 ' + (i + 1) + ' 個音:題目 ' + expSeq[i] + '、聽到 ' + h); });
+  const sylMismatch = false; // v14.4:不檢查唱名文字,只判相對音高
   const sylLine = '唱名跟題目不一樣:' + sylMM.slice(0, 4).join(';') + (sylMM.length > 4 ? ' 等 ' + sylMM.length + ' 個' : '') + '。';
   if (g.allOk && !sylMismatch) {
     const praise = ['🎉 全對!音與音的距離都很準。', '🎉 太棒了,每個音都唱在對的位置!', '🎉 全部唱對了,耳朵和聲音配合得很好。'][Math.floor(Math.random() * 3)];

@@ -161,7 +161,7 @@
       <button type="button" class="btn" id="nextq" hidden>下一題</button>
     </div>
   </div>
-  <footer>語音辨識實驗版 build 2026-12-05 v14.2(整軌強制對位補缺音:收尾下滑尾併回+下滑不算音高+每音至少一個有聲錨點+只補缺音不重排/缺音措辭:真沒聲音才說沒聽到/自動保留最近5次錄音),只給測試使用。</footer>
+  <footer>語音辨識實驗版 build 2026-12-06 v14.3(辨識字≥2個明顯不符不算過關/聽不清或無辨識維持音高判定/)v14.2(整軌強制對位補缺音:收尾下滑尾併回+下滑不算音高+每音至少一個有聲錨點+只補缺音不重排/缺音措辭:真沒聲音才說沒聽到/自動保留最近5次錄音),只給測試使用。</footer>
 </div>
 <script>
 // ===== 唱名唱回去:音高追蹤、切音、相對音高評分(純函式,可在 node 測試)=====
@@ -630,9 +630,9 @@ const SB = (function () {
   // 唱名文字 -> 唱名序列:先轉小寫、去掉非字母、再貪婪比對(可處理 Doremifaso 這種黏在一起的字串,也收近音字如 ray/me/far/sew/see);近音字歸回標準唱名
   function parseSolfegeSeq(text) {
     const t = String(text || '').toLowerCase().replace(/[^a-z\u4e00-\u9fff]/g, '');
-    const re = /sol|soul|sew|soh|so|dory|doe|dough|do|ray|rey|re|ri|mee|mi|me|far|fah|fa|lah|la|tea|ti|si|see|多|都|瑞|銳|來|米|咪|發|法|梭|嗖|索|所|唆|拉|西|踢|提/g;
+    const re = /sol|soul|sew|soh|so|dory|doe|dough|do|ray|rey|re|ri|mee|mi|me|may|my|knee|far|fah|fa|lah|la|tea|ti|si|see|多|都|哆|瑞|銳|來|米|咪|發|法|梭|嗖|索|所|唆|拉|西|踢|提/g;
     const m = t.match(re); if (!m) return [];
-    const C = { soul: 'sol', sew: 'sol', soh: 'sol', so: 'sol', dory: 'do', doe: 'do', dough: 'do', ray: 're', rey: 're', ri: 're', mee: 'mi', me: 'mi', far: 'fa', fah: 'fa', lah: 'la', tea: 'ti', si: 'ti', see: 'ti', '多': 'do', '都': 'do', '瑞': 're', '銳': 're', '來': 'la', '米': 'mi', '咪': 'mi', '發': 'fa', '法': 'fa', '梭': 'sol', '嗖': 'sol', '索': 'sol', '所': 'sol', '唆': 'sol', '拉': 'la', '西': 'ti', '踢': 'ti', '提': 'ti' };
+    const C = { soul: 'sol', sew: 'sol', soh: 'sol', so: 'sol', dory: 'do', doe: 'do', dough: 'do', ray: 're', rey: 're', ri: 're', mee: 'mi', me: 'mi', may: 'mi', my: 'mi', knee: 'mi', far: 'fa', fah: 'fa', lah: 'la', tea: 'ti', si: 'ti', see: 'ti', '多': 'do', '都': 'do', '哆': 'do', '瑞': 're', '銳': 're', '來': 'la', '米': 'mi', '咪': 'mi', '發': 'fa', '法': 'fa', '梭': 'sol', '嗖': 'sol', '索': 'sol', '所': 'sol', '唆': 'sol', '拉': 'la', '西': 'ti', '踢': 'ti', '提': 'ti' };
     return m.map(w => C[w] || w);
   }
   // 唱名文字 -> 音節數
@@ -1221,7 +1221,7 @@ function show(A, exp) {
   const expSeq = cur.o.map(sylOf);
   const sylMM = []; // 逐音比對:只有剛好聽清每個音(數量相同)才比;聽不清、數不清的絕不判錯
   if (heardSeq.length === expSeq.length) heardSeq.forEach((h, i) => { if (h !== expSeq[i]) sylMM.push('第 ' + (i + 1) + ' 個音:題目 ' + expSeq[i] + '、聽到 ' + h); });
-  const sylMismatch = sylMM.length > 0;
+  const sylMismatch = sylMM.length >= 2; // v14.3:聽清每個音(數量相同)且 ≥2 個明顯不符才不算過;單一不符視為辨識雜訊
   const sylLine = '唱名跟題目不一樣:' + sylMM.slice(0, 4).join(';') + (sylMM.length > 4 ? ' 等 ' + sylMM.length + ' 個' : '') + '。';
   if (g.allOk && !sylMismatch) {
     const praise = ['🎉 全對!音與音的距離都很準。', '🎉 太棒了,每個音都唱在對的位置!', '🎉 全部唱對了,耳朵和聲音配合得很好。'][Math.floor(Math.random() * 3)];
@@ -1288,7 +1288,7 @@ function show(A, exp) {
     $('playcmp').hidden = false; $('cmpinfo').hidden = false;
     $('cmpinfo').textContent = '比較順序:' + wrongN.map(n2 => { const d = dispDev(A.g, n2); return '第 ' + (n2.i + 1) + ' 個音 ' + sylOf(cur.o[n2.i]) + '(先播正確、再播你唱的;' + (d.v > 0 ? '高' : '低') + ' ' + f1(Math.abs(d.v)) + ' 個半音)'; }).join(' → ');
   } else { $('playcmp').hidden = true; $('cmpinfo').hidden = true; }
-  setStatus(g.allOk ? '這題完成!' : '沒關係,再試一次,或看下一題。');
+  setStatus(g.allOk && !sylMismatch ? '這題完成!' : '沒關係,再試一次,或看下一題。');
   drawChart(A, exp);
 }
 function drawChart(A, exp) {

@@ -203,7 +203,7 @@
   </div>
 
 
-  <footer>獨立測試頁 build 2026-12-07 curve-3(音高曲線圖+自訂題目+抖音碎片併回切段通則;判定同 v14.4:只判相對音高,不使用語音辨識;不列入正式頁)。</footer>
+  <footer>獨立測試頁 build 2026-12-07 curve-4(音高曲線圖+自訂題目+抖音碎片併回+同音連唱能量谷切段通則;判定同 v14.4:只判相對音高,不使用語音辨識;不列入正式頁)。</footer>
 </div>
 <script>
 // ===== 唱名唱回去:音高追蹤、切音、相對音高評分(純函式,可在 node 測試)=====
@@ -842,7 +842,7 @@ const SB = (function () {
     let fq = (opt && opt.noFill) ? { segs, added: [] } : fillQuiet(tr, segs, exp.length); segs = fq.segs;
     // 語音辨識聽到的唱名數 >= 題目音數、但切出的段還不夠:放寬補收條件再試一次(只在這個情況)
     let relaxed = false;  if (opt && opt.asrCount >= exp.length && segs.length < exp.length) { const f2 = fillQuiet(tr, segs, exp.length, true); if (f2.added.length) { relaxed = true; fq = { segs: f2.segs, added: fq.added.concat(f2.added) }; segs = f2.segs; } }
-    let g0 = grade(segs, exp), recov = [], asrSplit = false;
+    let g0 = grade(segs, exp), recov = [], asrSplit = false, valleySplit = false;
     // 語音辨識聽到的唱名數 >= 題目音數、段數看似夠卻仍有缺音:試把最長且音高平穩的段從能量最低處切成兩段。
     // (同音連唱併成一段、又有雜段占名額時段數會「看起來夠」;只有配對正確音數嚴格增加才採用。Ray 12-03 末音缺漏案)
     // v13.1 重複音通則:缺的音若與相鄰目標同音(重複音),即使沒有 ASR 數也嘗試切黏段
@@ -932,7 +932,42 @@ const SB = (function () {
         }
       }
     }
-    return { tr, raw, segs, g: g0, mask, quietAdded: fq.added, relaxed, leak, recovered: recov, asrSplit, forced };
+    // v18 同音連唱能量谷通則:題目有相鄰同音、且有音沒判對(缺或偏)時,把音高平穩的長段從「能量谷」切開再評分。
+    // 連著唱的同音(legato mi mi mi)音高不變、只有音量起伏,會被併成少數幾段,多出的碎段占掉名額(Ray 12-07 mi×5 do 案)。
+    // 採用條件(通則):正確數嚴格增加、錯誤數不增、原本對的音不翻錯;一次試一個谷,由深到淺。
+    {
+      let hasRep = false; for (let i = 1; i < exp.length; i++) if (exp[i] === exp[i - 1]) hasRep = true;
+      if (hasRep && g0.notes.some(n => !n.ok)) {
+        const mk = (x, a, b) => { const ms2 = x.ms.slice(a, b), rs2 = x.rs.slice(a, b), ts2 = x.ts.slice(a, b); const a2 = Math.floor(ms2.length * 0.2), b2 = Math.max(a2 + 1, Math.ceil(ms2.length * 0.85)); return { t0: ts2[0], t1: ts2[ts2.length - 1], dur: ts2[ts2.length - 1] - ts2[0] + 0.02, m: median(ms2.slice(a2, b2)), n: ms2.length, rs: rs2, ts: ts2, ms: ms2 }; };
+        const cands = [];
+        segs.forEach(x => {
+          const L = x.ms.length; if (!x.ts || L < 26) return;
+          const a = Math.floor(L * 0.1), b = Math.ceil(L * 0.9), mid = x.ms.slice(a, b);
+          if (Math.max.apply(null, mid) - Math.min.apply(null, mid) > 1.0) return; // 音高要平穩(換音由 stepSplit 處理)
+          const sm = x.rs.map((v, i) => { let t = 0, nn = 0; for (let j = Math.max(0, i - 2); j <= Math.min(L - 1, i + 2); j++) { t += x.rs[j]; nn++; } return t / nn; });
+          for (let i = 12; i <= L - 13; i++) {
+            let isMin = true; for (let j = Math.max(0, i - 4); j <= Math.min(L - 1, i + 4); j++) if (sm[j] < sm[i]) { isMin = false; break; }
+            if (!isMin) continue;
+            let pl = 0, pr = 0; for (let j = 0; j <= i; j++) if (sm[j] > pl) pl = sm[j]; for (let j = i; j < L; j++) if (sm[j] > pr) pr = sm[j];
+            const depth = sm[i] / Math.min(pl, pr); if (depth <= 0.9) cands.push({ t: x.ts[i], depth });
+          }
+        });
+        cands.sort((p, q) => p.depth - q.depth);
+        for (let ci = 0; ci < Math.min(6, cands.length); ci++) {
+          const k = segs.findIndex(x => x.ts && cands[ci].t > x.ts[0] && cands[ci].t < x.ts[x.ts.length - 1]); if (k < 0) continue;
+          const x = segs[k], bi = x.ts.findIndex(t => t >= cands[ci].t); if (bi < 12 || x.ms.length - bi < 12) continue;
+          const trial = segs.slice(); trial.splice(k, 1, mk(x, 0, bi), mk(x, bi, x.ms.length));
+          const g1 = grade(trial, exp);
+          const ok0 = g0.notes.filter(n => n.ok).length, ok1 = g1.notes.filter(n => n.ok).length;
+          const w0 = g0.notes.filter(n => !n.ok && !n.missing).length, w1 = g1.notes.filter(n => !n.ok && !n.missing).length;
+          let flip = false; g1.notes.forEach(n => { if (g0.notes[n.i] && g0.notes[n.i].ok && !n.ok) flip = true; });
+          if (ok1 > ok0 && w1 <= w0 && !flip) { segs = trial; g0 = g1; valleySplit = true; }
+          if (!g0.notes.some(n => !n.ok)) break;
+        }
+      }
+    }
+
+    return { tr, raw, segs, g: g0, mask, quietAdded: fq.added, relaxed, leak, recovered: recov, asrSplit, valleySplit, forced };
   }
   // 錄音中即時用:最近一幀是否有聲
   return { track, segment, fillQuiet, forceAlign, countSolfege, parseSolfegeSeq, cleanSegs, grade, analyze, toneMask, toMidi, fold12, median, betweenDiag };
@@ -1516,4 +1551,4 @@ $('cpdbg').onclick = () => { try { navigator.clipboard.writeText(dbgData); $('cp
 
 </script>
 </body>
-    </html>
+  </html>

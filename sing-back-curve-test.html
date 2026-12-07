@@ -203,7 +203,7 @@
     </details>
   </div>
 
-  <footer>獨立測試頁 build 2026-12-07 curve-1(音高曲線圖+自訂題目;判定同 v14.4:只判相對音高,不使用語音辨識;不列入正式頁)。</footer>
+  <footer>獨立測試頁 build 2026-12-07 curve-2(音高曲線圖+自訂題目+抖音碎片併回切段通則;判定同 v14.4:只判相對音高,不使用語音辨識;不列入正式頁)。</footer>
 </div>
 <script>
 // ===== 唱名唱回去:音高追蹤、切音、相對音高評分(純函式,可在 node 測試)=====
@@ -296,7 +296,34 @@ const SB = (function () {
       const cut = (a, b) => ({ t0: s.ts[a], t1: s.ts[b - 1], ms: s.ms.slice(a, b), rs: s.rs.slice(a, b), ts: s.ts.slice(a, b), max: s.max });
       return stepSplit(cut(0, bi)).concat(stepSplit(cut(bi, L)));
     };
-    const fin = []; segs.forEach(s => stepSplit(s).forEach(p => fin.push(p)));
+    const fin0 = []; segs.forEach(s => stepSplit(s).forEach(p => fin0.push(p)));
+    // v17 抖音併回通則:同一個長音因音高來回抖動(約 ±1 半音)被切成連續的幾小段,而且段與段之間沒有靜音、也沒有明顯的音量凹陷
+    // (交界音量 >= 兩段中較大峰值的 60%),每段都是短段(<=16 帧≈0.16s;長的穩定平台是獨立音,不併)、各段中位數都在整體中位數 ±1.2 內,且至少有一次來回反向(不是單向階梯)→ 併成一個音。
+    // 單向的連唱階梯(fa→mi)沒有反向,不併;同音重複(mi mi mi)有音量凹陷或靜音,不併。
+    const mergeWobble = arr => {
+      const out = []; let i = 0;
+      while (i < arr.length) {
+        let j = i; const run = [arr[i]];
+        while (j + 1 < arr.length && arr[i].ms.length <= 16) {
+          const x = arr[j], y = arr[j + 1]; if (y.t0 - x.t1 > 0.06 || y.ms.length > 16) break;
+          const ja = x.rs.slice(-2), jb = y.rs.slice(0, 2), jr = (ja.concat(jb)).reduce((p, c) => p + c, 0) / (ja.length + jb.length);
+          if (jr < 0.6 * Math.max(x.max, y.max)) break;
+          run.push(y); j++;
+        }
+        if (run.length >= 3) {
+          const meds = run.map(q => median(q.ms)), rm = median(meds); const inTol = meds.every(v => Math.abs(v - rm) <= 1.2) && Math.max.apply(null, meds) - Math.min.apply(null, meds) <= 2.2;
+          let rev = 0; for (let k = 2; k < meds.length; k++) { const d1 = meds[k - 1] - meds[k - 2], d2 = meds[k] - meds[k - 1]; if (d1 * d2 < 0 && Math.abs(d1) > 0.4 && Math.abs(d2) > 0.4) rev++; }
+          if (inTol && rev >= 1 && run[run.length - 1].t1 - run[0].t0 <= 1.5) {
+            const mg = { t0: run[0].t0, t1: run[run.length - 1].t1, ms: [], rs: [], ts: [], max: 0 };
+            run.forEach(q => { mg.ms = mg.ms.concat(q.ms); mg.rs = mg.rs.concat(q.rs); mg.ts = mg.ts.concat(q.ts); mg.max = Math.max(mg.max, q.max); });
+            out.push(mg); i = j + 1; continue;
+          }
+        }
+        out.push(arr[i]); i++;
+      }
+      return out;
+    };
+    const fin = mergeWobble(fin0);
     // 段的最終音高:以音量加權的中位數。安靜又雜的音(例如麥克風剛暖機的前兩個音),較響的 frame 訊噪比较好、音高比較可信
     const wmed = (ms, ws) => {
       const pr = ms.map((v, i) => [v, ws[i] || 0]).sort((p, q) => p[0] - q[0]);

@@ -151,29 +151,29 @@
     <h2>唱出來</h2>
     <div class="mel" id="sylrow"></div>
     <div id="customcard" hidden style="margin:4px 0 6px;padding:0;background:none;border:0;box-shadow:none">
-    <details id="cdet"><summary style="cursor:pointer;font-weight:700">✏️ 自訂題目(歌裡唱不準的一句,自己排來反覆練)<span style="color:#8FA3A0;font-weight:400;font-size:13px"> Custom phrase</span></summary>
-    <div class="cap grp" style="margin-top:10px">1. 點下面的唱名,一個一個排成你要練的那一句(最多 12 個音)。<span style="color:#8FA3A0">Tap syllables to build your phrase (max 12).</span></div>
+    <details id="cdet"><summary style="cursor:pointer;font-weight:700">✏️ 自訂題目<span style="color:#8FA3A0;font-weight:400;font-size:13px"> Custom phrase</span></summary>
+    <div class="cap grp" style="margin-top:10px">點唱名排一句 <span style="color:#8FA3A0">Tap to build</span></div>
     <div class="controls" id="cbtns"></div>
-    <div class="cap grp">2. 下一個音要在哪個八度?<span style="color:#8FA3A0"> Octave of the next note</span></div>
+    <div class="cap grp">下一個音的高低 <span style="color:#8FA3A0">Octave</span></div>
     <div class="controls" id="coct">
-      <button type="button" class="btn ch opt" data-oct="-1">低八度 ↓ Low</button>
-      <button type="button" class="btn ch opt sel" data-oct="0">一般 Normal</button>
-      <button type="button" class="btn ch opt" data-oct="1">高八度 ↑ High</button>
+      <button type="button" class="btn ch opt" data-oct="-1">↓ 低 Low</button>
+      <button type="button" class="btn ch opt sel" data-oct="0">● 中 Mid</button>
+      <button type="button" class="btn ch opt" data-oct="1">↑ 高 High</button>
     </div>
-    <div class="cap grp">你排的這一句:<span style="color:#8FA3A0"> Your phrase</span></div>
+    <div class="cap grp">你的句子 <span style="color:#8FA3A0">Yours</span></div>
     <div class="mel" id="cprev"></div>
-    <div class="cap" id="cempty" style="text-align:center">還沒排任何音。At least 2 notes needed.</div>
+    <div class="cap" id="cempty" style="text-align:center">至少 2 個音 / min 2 notes</div>
     <div class="controls">
-      <button type="button" class="btn" id="cdel">⌫ 刪掉最後一個</button>
-      <button type="button" class="btn" id="cclr">全部清除</button>
+      <button type="button" class="btn" id="cdel">⌫ 刪一個</button>
+      <button type="button" class="btn" id="cclr">✕ 清除</button>
     </div>
     <div class="controls">
-      <button type="button" class="btn tealt" id="cuse" disabled>用這一句開始練習 Practice this</button>
+      <button type="button" class="btn tealt" id="cuse" disabled>▶ 練這句 Practice</button>
     </div>
     <div id="cshare" hidden>
-      <div class="cap">分享連結(貼到 LINE,對方點開就是同一句):<span style="color:#8FA3A0"> Share link</span></div>
+      <div class="cap">🔗 分享 <span style="color:#8FA3A0">Share</span></div>
       <input id="clink" type="text" readonly style="width:100%;box-sizing:border-box;background:#14232b;color:#cfe0dd;border:1.5px solid var(--line);border-radius:8px;padding:8px;font-size:13px">
-      <div class="controls"><button type="button" class="btn" id="ccopy">複製連結 Copy link</button><button type="button" class="btn" id="cback">回到內建題目 Back to built-in</button></div>
+      <div class="controls"><button type="button" class="btn" id="ccopy">📋 複製 Copy</button><button type="button" class="btn" id="cback">↩ 回內建 Back</button></div>
       <div class="cap" id="ccopied"></div>
     </div>
     </details>
@@ -1516,4 +1516,4 @@ $('cpdbg').onclick = () => { try { navigator.clipboard.writeText(dbgData); $('cp
 
 </script>
 </body>
-  </html>
+                                                                               </html>

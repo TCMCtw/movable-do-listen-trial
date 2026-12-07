@@ -125,7 +125,7 @@
     <div class="note" lang="en">This page trains accurate distances between notes. It only checks whether your relative pitch is accurate; the syllables are just a map and the words you sing are not checked. No speech recognition is used; your voice stays on your device.</div>
     <div class="note" lang="en">Result chart: the thin gray line is the pitch you actually sang, bright lines are the targets, and the dots are the verdict per note (green = in tune, red = off, labeled with semitones high or low). To drill one line from a song, build it with "Custom phrase".</div>
     <div class="note" lang="en">What this page trains: What this page trains: sight-singing with movable-do solfege. The screen shows a row of syllables, for example do mi sol do sol mi do, and you sing them out loud. Pitch and scoring are handled on your own phone or computer. What counts is the distance between notes: your first sung note becomes the reference, and every later note must land at the right interval from it. Singing the whole row higher, lower, or in another octave is all correct.</div>
-    <div class="note" lang="en">How to sing: tap「🎤 開始唱」(Start), sing the syllables left to right, then tap「唱完了」(Done). Sing slowly: holding each note for about half a second to one second works best; fast singing is easy to miss. When the same syllable repeats in a row, separate each one slightly instead of holding one long note, so the detector can count them. In the result, green dots are notes in tune and red dots are off, labeled with how high or low in semitones (within 0.5 counts as in tune); the light band just above and below each note's line marks that in-tune range, and when the whole phrase drifts gradually, a green dot can also fall outside the band.「聽我唱的」replays your recording,「聽示範」plays the model, and when a note is off,「聽錯的音比較」plays your note and then the model so you can compare.</div>
+    <div class="note" lang="en">How to sing: tap「🎤 開始唱」(Start), sing the syllables left to right, then tap「唱完了」(Done). Sing slowly: holding each note for about half a second to one second works best; fast singing is easy to miss. When the same syllable repeats in a row, separate each one slightly instead of holding one long note, so the detector can count them. In the result, green dots are notes in tune and red dots are off, labeled with how high or low in semitones (within 0.5 counts as in tune); the light band just above and below each note's line marks that in-tune range, and a phrase that slowly drifts higher or lower is not counted as a mistake (the chart removes that drift).「聽我唱的」replays your recording,「聽示範」plays the model, and when a note is off,「聽錯的音比較」plays your note and then the model so you can compare.</div>
     <div class="note" lang="en">Rules: seven notes per round, using only do re mi fa sol la ti. Notes sung too quietly or too short may not be picked up and count as not sung. Singing in one breath without sliding between notes gives the best detection. On desktop the mic stays on while you practice and turns off when you leave this page.</div>
     </details>
     </div>
@@ -150,31 +150,7 @@
   <div class="card" id="practice" hidden>
     <h2>唱出來</h2>
     <div class="mel" id="sylrow"></div>
-    <div class="cap" id="status" style="text-align:center;font-size:14px"></div>
-    <div class="meterwrap" id="meterwrap" hidden><div id="meter"></div></div>
-    <button type="button" class="btn tealt" id="go">🎤 開始唱</button>
-    <button type="button" class="btn pri" id="stopbtn" hidden>唱完了</button>
-    <div class="warn" id="micmsg" hidden></div>
-    <div id="result" hidden>
-      <div class="verdict" id="verdict"></div>
-      <div class="cap" id="refnote"></div>
-    </div>
-    <canvas id="chart" hidden></canvas>
-    <div class="cap" id="chartcap" hidden>淡灰色細線＝你實際唱出的音高走勢;亮綠線＝每個音的正確音高;色塊＝這個音可偏高偏低的範圍(±0.5 半音),點在色塊內算準(綠),在色塊外算不準(紅)。整句慢慢偏高或偏低時判定會放寬,綠點也可能落在色塊外。<br><span style="color:#8FA3A0">The thin gray curve is the pitch you actually sang. Each bright line is a note's exact pitch. The band shows how far above or below a note still counts (±0.5 semitone): a dot inside the band is in tune (green), outside is off (red). If the whole phrase drifts gradually, scoring is lenient, so a green dot can sit outside the band.</span></div>
-    <details id="dbg" hidden style="margin:8px 0"><summary style="cursor:pointer;color:var(--muted);font-size:13px">除錯資訊(有問題時截圖給我們)</summary><pre id="dbgtxt" style="white-space:pre-wrap;word-break:break-all;font-size:11px;color:#cfe0dd;background:#1a2a32;border-radius:8px;padding:8px;margin:6px 0"></pre><div class="controls"><button type="button" class="btn" id="cpdbg" style="font-size:13px;padding:5px 10px">複製這些資訊</button><a class="btn" id="dlwav" style="font-size:13px;padding:5px 10px;text-decoration:none">下載這次錄音(wav)</a></div><div id="rechist" style="font-size:13px;color:var(--muted);margin-top:6px"></div></details>
-    <div class="controls" id="listenrow" hidden>
-      <button type="button" class="btn" id="playmine">🔊 聽我唱的</button>
-      <button type="button" class="btn" id="demo">▶ 聽示範</button>
-      <button type="button" class="btn" id="playcmp" hidden>聽錯的音比較</button>
-    </div>
-    <div class="cap" id="cmpinfo" hidden></div>
-    <div class="controls">
-      <button type="button" class="btn pri" id="again" hidden>再唱一次</button>
-      <button type="button" class="btn" id="nextq" hidden>下一題</button>
-    </div>
-  </div>
-
-  <div class="card" id="customcard" hidden>
+    <div id="customcard" hidden style="margin:4px 0 6px;padding:0;background:none;border:0;box-shadow:none">
     <details id="cdet"><summary style="cursor:pointer;font-weight:700">✏️ 自訂題目(歌裡唱不準的一句,自己排來反覆練)<span style="color:#8FA3A0;font-weight:400;font-size:13px"> Custom phrase</span></summary>
     <div class="cap grp" style="margin-top:10px">1. 點下面的唱名,一個一個排成你要練的那一句(最多 12 個音)。<span style="color:#8FA3A0">Tap syllables to build your phrase (max 12).</span></div>
     <div class="controls" id="cbtns"></div>
@@ -201,9 +177,33 @@
       <div class="cap" id="ccopied"></div>
     </div>
     </details>
+    </div>
+    <div class="cap" id="status" style="text-align:center;font-size:14px"></div>
+    <div class="meterwrap" id="meterwrap" hidden><div id="meter"></div></div>
+    <button type="button" class="btn tealt" id="go">🎤 開始唱</button>
+    <button type="button" class="btn pri" id="stopbtn" hidden>唱完了</button>
+    <div class="warn" id="micmsg" hidden></div>
+    <div id="result" hidden>
+      <div class="verdict" id="verdict"></div>
+      <div class="cap" id="refnote"></div>
+    </div>
+    <canvas id="chart" hidden></canvas>
+    <div class="cap" id="chartcap" hidden>淡灰色細線＝你實際唱出的音高走勢;亮綠線＝每個音的正確音高;色塊＝這個音可偏高偏低的範圍(±0.5 半音),點在色塊內算準(綠),在色塊外算不準(紅)。整句慢慢走高或走低不算錯,圖已先扣掉這個漂移再畫。<br><span style="color:#8FA3A0">The thin gray curve is the pitch you actually sang. Each bright line is a note's exact pitch. The band shows how far above or below a note still counts (±0.5 semitone): a dot inside the band is in tune (green), outside is off (red). A phrase that slowly drifts higher or lower is not a mistake: the chart removes that drift before drawing.</span></div>
+    <details id="dbg" hidden style="margin:8px 0"><summary style="cursor:pointer;color:var(--muted);font-size:13px">除錯資訊(有問題時截圖給我們)</summary><pre id="dbgtxt" style="white-space:pre-wrap;word-break:break-all;font-size:11px;color:#cfe0dd;background:#1a2a32;border-radius:8px;padding:8px;margin:6px 0"></pre><div class="controls"><button type="button" class="btn" id="cpdbg" style="font-size:13px;padding:5px 10px">複製這些資訊</button><a class="btn" id="dlwav" style="font-size:13px;padding:5px 10px;text-decoration:none">下載這次錄音(wav)</a></div><div id="rechist" style="font-size:13px;color:var(--muted);margin-top:6px"></div></details>
+    <div class="controls" id="listenrow" hidden>
+      <button type="button" class="btn" id="playmine">🔊 聽我唱的</button>
+      <button type="button" class="btn" id="demo">▶ 聽示範</button>
+      <button type="button" class="btn" id="playcmp" hidden>聽錯的音比較</button>
+    </div>
+    <div class="cap" id="cmpinfo" hidden></div>
+    <div class="controls">
+      <button type="button" class="btn pri" id="again" hidden>再唱一次</button>
+      <button type="button" class="btn" id="nextq" hidden>下一題</button>
+    </div>
   </div>
 
-  <footer>獨立測試頁 build 2026-12-07 curve-2(音高曲線圖+自訂題目+抖音碎片併回切段通則;判定同 v14.4:只判相對音高,不使用語音辨識;不列入正式頁)。</footer>
+
+  <footer>獨立測試頁 build 2026-12-07 curve-3(音高曲線圖+自訂題目+抖音碎片併回切段通則;判定同 v14.4:只判相對音高,不使用語音辨識;不列入正式頁)。</footer>
 </div>
 <script>
 // ===== 唱名唱回去:音高追蹤、切音、相對音高評分(純函式,可在 node 測試)=====
@@ -1389,7 +1389,8 @@ function show(A, exp) {
 function drawChart(A, exp) {
   const cv = $('chart'); cv.hidden = false; $('chartcap').hidden = false; const W = cv.width = Math.min(640, cv.parentElement.clientWidth - 8), H = cv.height = 210; const ctx = cv.getContext('2d');
   ctx.clearRect(0, 0, W, H); const N = exp.length; const L = 40, R = 6, T = 22, B = 26, slot = (W - L - R) / N;
-  const relOf = nn => exp[nn.i] + nn.err + 12 * ((nn.octave || 0) - (A.g.medOct || 0));
+  const shownErr = nn => (nn.ok && isFinite(nn.errAdj) && Math.abs(nn.err) > 0.5) ? nn.errAdj : nn.err; // 與判定同一把尺:靠「整句漂移修正」判準的音,圖上也畫修正後位置
+  const relOf = nn => exp[nn.i] + shownErr(nn) + 12 * ((nn.octave || 0) - (A.g.medOct || 0));
   const curves = A.g.notes.map(nn => { if (nn.missing || nn.seg < 0 || !A.segs[nn.seg]) return null; const sg = A.segs[nn.seg]; const ms = sg.ms.slice().sort((p, q) => p - q), med = ms[Math.floor(ms.length / 2)], c = relOf(nn); return sg.ts.map((t, k) => ({ f: (t - sg.ts[0]) / Math.max(0.05, sg.ts[sg.ts.length - 1] - sg.ts[0]), v: c + (sg.ms[k] - med) })); });
   const vals = A.g.notes.filter(nn => !nn.missing).map(relOf); curves.forEach(c => { if (c) c.forEach(p => vals.push(p.v)); });
   const lo = Math.min(Math.min.apply(null, exp), vals.length ? Math.min.apply(null, vals) : Infinity) - 1.5, hi = Math.max(Math.max.apply(null, exp), vals.length ? Math.max.apply(null, vals) : -Infinity) + 1.5;

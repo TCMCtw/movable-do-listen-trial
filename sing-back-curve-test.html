@@ -203,7 +203,7 @@
   </div>
 
 
-  <footer>獨立測試頁 build 2026-12-07 curve-4(音高曲線圖+自訂題目+抖音碎片併回+同音連唱能量谷切段通則;判定同 v14.4:只判相對音高,不使用語音辨識;不列入正式頁)。</footer>
+  <footer>獨立測試頁 build 2026-12-07 curve-5(音高曲線圖+自訂題目+抖音碎片併回+同音連唱能量谷切段通則;判定同 v14.4:只判相對音高,不使用語音辨識;不列入正式頁)。</footer>
 </div>
 <script>
 // ===== 唱名唱回去:音高追蹤、切音、相對音高評分(純函式,可在 node 測試)=====
@@ -1173,10 +1173,10 @@ function renderCustomUI() {
   document.querySelectorAll('[data-oct]').forEach(b => b.onclick = () => { coct = +b.dataset.oct; renderCustomUI(); });
   $('cdel').onclick = () => { cdraft.pop(); renderCustomUI(); };
   $('cclr').onclick = () => { cdraft = []; renderCustomUI(); };
-  $('cuse').onclick = () => { if (cdraft.length < 2) return; custom = { id: 'custom', o: cdraft.slice() }; try { history.replaceState(null, '', location.pathname + location.search + qToHash(custom.o)); } catch (e) { location.hash = qToHash(custom.o); } newQ(); $('practice').scrollIntoView({ behavior: 'smooth' }); };
+  $('cuse').onclick = () => { if (cdraft.length < 2) return; custom = { id: 'custom', o: cdraft.slice() }; try { history.replaceState(null, '', location.pathname + location.search + qToHash(custom.o)); } catch (e) { location.hash = qToHash(custom.o); } cdraft = []; $('cdet').open = false; newQ(); setStatus('✅ 已換成你剛排的新題目(上一題與結果已清除)。準備好就按下面的大按鈕。'); renderCustomUI(); $('practice').scrollIntoView({ behavior: 'smooth' }); };
   $('cback').onclick = () => { custom = null; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} newQ(); };
   $('ccopy').onclick = () => { const t = $('clink').value; const ok = () => { $('ccopied').textContent = '已複製 Copied'; }; const fb = () => { $('clink').focus(); $('clink').select(); $('ccopied').textContent = '請長按連結框選「拷貝」。Long-press the box and choose Copy.'; }; try { navigator.clipboard.writeText(t).then(ok, fb); } catch (e) { fb(); } };
-  const q = parseQ(location.hash); if (q) { custom = { id: 'custom', o: q }; cdraft = q.slice(); }
+  const q = parseQ(location.hash); if (q) { custom = { id: 'custom', o: q }; }
 })();
 function setStatus(t) { $('status').textContent = t; }
 // ---- 錄音 ----

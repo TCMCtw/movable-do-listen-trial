@@ -1401,7 +1401,7 @@ function drawChart(A, exp) {
   ctx.strokeStyle = 'rgba(200,190,175,0.8)'; ctx.lineWidth = 1.6; // 實際唱出的音高曲線(灰)
   let prev = null; curves.forEach((c, i) => { if (!c) { prev = null; return; } ctx.beginPath(); c.forEach((p, k) => { const px = x0(i) + p.f * (x1(i) - x0(i)), py = y(p.v); if (k === 0) { if (prev) { ctx.moveTo(prev[0], prev[1]); ctx.lineTo(px, py); } else ctx.moveTo(px, py); } else ctx.lineTo(px, py); }); ctx.stroke(); const lp = c[c.length - 1]; prev = [x0(i) + lp.f * (x1(i) - x0(i)), y(lp.v)]; });
   ctx.textAlign = 'center'; ctx.font = 'bold 12px sans-serif';
-  A.g.notes.forEach((nn, i) => { if (nn.missing) return; const cy = y(relOf(nn)); ctx.fillStyle = nn.ok ? '#33D17A' : '#E2685A'; ctx.beginPath(); ctx.arc(xc(i), cy, 7, 0, 7); ctx.fill(); if (!nn.ok && isFinite(nn.err)) { ctx.fillStyle = '#E2685A'; const d = nn.err; ctx.fillText((d > 0 ? '+' : '') + d.toFixed(1), xc(i), Math.max(12, cy - 12)); } });
+  A.g.notes.forEach((nn, i) => { if (nn.missing) return; const cy = y(relOf(nn)); ctx.fillStyle = nn.ok ? '#33D17A' : '#E2685A'; ctx.beginPath(); ctx.arc(xc(i), cy, 7, 0, 7); ctx.fill(); if (!nn.ok && isFinite(nn.err)) { ctx.fillStyle = '#E2685A'; const d = relOf(nn) - exp[i]; ctx.fillText((d > 0 ? '+' : '') + d.toFixed(1), xc(i), Math.max(12, cy - 12)); } });
   ctx.font = '13px sans-serif'; ctx.fillStyle = '#cfe0dd'; exp.forEach((e, i) => { if (typeof cur !== 'undefined' && cur && cur.o) ctx.fillText(sylOf(cur.o[i]), xc(i), H - 8); });
 }
 $('again').onclick = () => { stopRef(); $('result').hidden = true; $('chart').hidden = true; $('chartcap').hidden = true; $('again').hidden = true; $('nextq').hidden = true; $('listenrow').hidden = true; $('playcmp').hidden = true; $('cmpinfo').hidden = true; document.querySelectorAll('.syl').forEach(d => d.className = 'syl'); $('go').hidden = false; $('go').disabled = false; setStatus('再按一次開始,把上面的唱名唱出來。'); };
@@ -1516,4 +1516,4 @@ $('cpdbg').onclick = () => { try { navigator.clipboard.writeText(dbgData); $('cp
 
 </script>
 </body>
-                                                                               </html>
+    </html>

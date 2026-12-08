@@ -204,7 +204,7 @@
   </div>
 
 
-  <footer>獨立測試頁 build 2026-12-07 curve-8(切段:音間弱過渡段不占名額、連唱同音高相鄰兩音再起音拆開、尾音不再拆兩段;do 差距只寫高低幾個半音;curve-7:八度提醒:列出哪幾個音比示範低/高幾個八度;curve-6:自訂題目時也有「下一題(隨機新題)」;音高曲線圖+自訂題目+抖音碎片併回+同音連唱能量谷切段通則;判定同 v14.4:只判相對音高,不使用語音辨識;不列入正式頁)。</footer>
+  <footer>獨立測試頁 build 2026-12-07 curve-9(八度折回只折孤立幀、切段:音間弱過渡段不占名額、連唱同音高相鄰兩音再起音拆開、尾音不再拆兩段;do 差距只寫高低幾個半音;curve-7:八度提醒:列出哪幾個音比示範低/高幾個八度;curve-6:自訂題目時也有「下一題(隨機新題)」;音高曲線圖+自訂題目+抖音碎片併回+同音連唱能量谷切段通則;判定同 v14.4:只判相對音高,不使用語音辨識;不列入正式頁)。</footer>
 </div>
 <script>
 // ===== 唱名唱回去:音高追蹤、切音、相對音高評分(純函式,可在 node 測試)=====
@@ -271,7 +271,8 @@ const SB = (function () {
       const recent = cur.ms.slice(-9); const ref = median(recent);
       const wasGap = unv > 0; unv = 0;
       // 八度錯誤修正:偵測落在 ref±12 附近就折回
-      let m = f.m; const od = m - ref; if (Math.abs(Math.abs(od) - 12) < 0.7 && cur.ms.length > 3) m = m - 12 * Math.round(od / 12);
+      let m = f.m; const od = m - ref; // v19:只折「孤立」的八度跳動——後面 1~2 個有聲幀又回到原音高才折;持續在另一個八度的是真的新音高(或起音幀誤判後的正確音高),交給下面的跳音切段處理,不能把整段拉過去。(Ray 12-08 48k do 低八度案)
+      if (Math.abs(Math.abs(od) - 12) < 0.7 && cur.ms.length > 3) { let back = false; for (let q = i + 1, c2 = 0; q < fr.length && c2 < 2; q++) { if (!fr[q].v) continue; c2++; if (Math.abs(fr[q].m - ref) < 6) back = true; } if (back) m = m - 12 * Math.round(od / 12); }
       let split = false;
       if (Math.abs(m - ref) > 0.75) { jump++; if (jump >= 4) split = true; } else jump = 0;
       // 能量凹陷後回升 -> 同音重複(偏向多切;多切的短音在評分時會被略過,少切才會漏音)

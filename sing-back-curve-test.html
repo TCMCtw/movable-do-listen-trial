@@ -204,7 +204,7 @@
   </div>
 
 
-  <footer>獨立測試頁 build 2026-12-07 curve-9(八度折回只折孤立幀、切段:音間弱過渡段不占名額、連唱同音高相鄰兩音再起音拆開、尾音不再拆兩段;do 差距只寫高低幾個半音;curve-7:八度提醒:列出哪幾個音比示範低/高幾個八度;curve-6:自訂題目時也有「下一題(隨機新題)」;音高曲線圖+自訂題目+抖音碎片併回+同音連唱能量谷切段通則;判定同 v14.4:只判相對音高,不使用語音辨識;不列入正式頁)。</footer>
+  <footer>獨立測試頁 build 2026-12-07 curve-10(參考音基音最強、不再加強泛音;curve-9(八度折回只折孤立幀、切段:音間弱過渡段不占名額、連唱同音高相鄰兩音再起音拆開、尾音不再拆兩段;do 差距只寫高低幾個半音;curve-7:八度提醒:列出哪幾個音比示範低/高幾個八度;curve-6:自訂題目時也有「下一題(隨機新題)」;音高曲線圖+自訂題目+抖音碎片併回+同音連唱能量谷切段通則;判定同 v14.4:只判相對音高,不使用語音辨識;不列入正式頁)。</footer>
 </div>
 <script>
 // ===== 唱名唱回去:音高追蹤、切音、相對音高評分(純函式,可在 node 測試)=====
@@ -1113,10 +1113,10 @@ const mf = m => 440 * Math.pow(2, (m - 69) / 12);
 const TONE_MAIN = 1.2;
 let refPlayer = null;
 function stopRef() { if (!refPlayer) return; try { refPlayer.el.pause(); } catch (e) {} try { if (refPlayer.el.src) URL.revokeObjectURL(refPlayer.el.src); } catch (e) {} refPlayer = null; }
-function addToneBuf(tmp, off, N, sr, midi, dur) { // 和參考音同款的合成音,寫入 tmp
+function addToneBuf(tmp, off, N, sr, midi, dur, clear) { // 和參考音同款的合成音,寫入 tmp
   const f0 = mf(midi), rel = Math.max(dur - 0.08, 0.03);
   // 手機喇叭低頻很弱:基頻低時,把泛音(2~6 倍頻)加強、基頻減弱,音高感不變(整數倍泛音仍指向同一個基頻),但低音在手機上聽得到
-  const L = Math.max(0, Math.min(1, (300 - f0) / 170));
+  const L = clear ? 0 : Math.max(0, Math.min(1, (300 - f0) / 170)); // clear=參考音:不加強泛音,基音永遠最強,聽感音高=基頻(Ray 12-08:51 被聽成 39 低八度)
   const A = [1 - 0.5 * L, 0.35 + 0.65 * L, 0.12 + 0.78 * L, 0.55 * L, 0.4 * L, 0.2 * L];
   for (let i = 0; i < N && off + i < tmp.length; i++) {
     const t = i / sr; let env;
@@ -1138,7 +1138,7 @@ function wavUrlOf(tmp, sr) { // Float32Array → 16-bit wav 的 blob URL(統一�
 function seqWavUrl(notes, sr) { // notes: [{midi, t, d}] → 單聲道 wav 的 blob URL
   sr = sr || 22050; let end = 0; notes.forEach(n => { end = Math.max(end, n.t + n.d + 0.25); });
   const tmp = new Float32Array(Math.round(sr * end));
-  notes.forEach(nt => addToneBuf(tmp, Math.round(nt.t * sr), Math.round(nt.d * sr), sr, nt.midi, nt.d));
+  notes.forEach(nt => addToneBuf(tmp, Math.round(nt.t * sr), Math.round(nt.d * sr), sr, nt.midi, nt.d, nt.clear));
   return wavUrlOf(tmp, sr);
 }
 function compWavUrl(items, sr) { // items: {tone:midi} | {sung:[t0,t1]}(從本次錄音剪出)→ 一段接一段的 wav;唱的片段會補到與合成音同響度(上限 60 倍,接近噪音地板不放大)
@@ -1186,7 +1186,7 @@ function playRef(midi) { // 回傳 Promise<{el,ok,start,end}|null>;start/end 為
     el.addEventListener('playing', () => { if (!rec.ok) { rec.ok = true; rec.start = performance.now(); rec.end = rec.start + 1400; done(rec); } });
     el.addEventListener('ended', () => { rec.end = performance.now(); });
     el.addEventListener('error', () => done(null));
-    el.src = seqWavUrl([{ midi, t: 0, d: TONE_MAIN }]);
+    el.src = seqWavUrl([{ midi, t: 0, d: TONE_MAIN, clear: true }]);
     try { const p = el.play(); if (p && p.catch) p.catch(() => { try { el.pause(); } catch (e) {} done(null); }); } catch (e) { done(null); }
     setTimeout(() => { if (!rec.ok) { try { el.pause(); } catch (e) {} done(null); } }, 1800);
   });

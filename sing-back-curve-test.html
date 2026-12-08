@@ -209,7 +209,7 @@
   </div>
 
 
-  <footer>獨立測試頁 build 2026-12-07 curve-15(加「請用直音唱」提醒:按鈕旁、說明、偵測到抖音且有音不準時的結果文字;圖上判錯的點與「聽錯的音比較」改用和文字同一把尺,比較音的正確音依他唱的八度與漂移;示範旋律(按鈕與下載)的 do 改用參考音的 do(題目的 do),不再用學員唱的 do;評分不變;curve-14(滑音拿掉只在偵測段數比題目多時才做;抖音錄音以擺動中心判音高、不再被切碎;curve-13(除錯資訊多了參考音 MIDI/Hz、每個偵測音的音名與八度,並可下載參考音與示範旋律 wav;curve-12(圖上的點與灰線畫在摺回八度後的位置、氣泡音瞬間掉八度的短段(約 0.2 秒內)折回;curve-11(整句差八度時加提醒、第 1 個音被標錯且用最吻合基準時加一行說明;curve-10(參考音基音最強、不再加強泛音;curve-9(八度折回只折孤立幀、切段:音間弱過渡段不占名額、連唱同音高相鄰兩音再起音拆開、尾音不再拆兩段;do 差距只寫高低幾個半音;curve-7:八度提醒:列出哪幾個音比示範低/高幾個八度;curve-6:自訂題目時也有「下一題(隨機新題)」;音高曲線圖+自訂題目+抖音碎片併回+同音連唱能量谷切段通則;判定同 v14.4:只判相對音高,不使用語音辨識;不列入正式頁)。</footer>
+  <footer>獨立測試頁 build 2026-12-07 curve-15(加「請用直音唱」提醒:按鈕旁、說明、偵測到抖音且有音不準時的結果文字;圖上判錯的點與「聽錯的音比較」改用和文字同一把尺,比較音的正確音依他唱的八度與漂移;除錯資訊多一行示範旋律起音;示範旋律(按鈕與下載)的 do 改用參考音的 do(題目的 do),不再用學員唱的 do;評分不變;curve-14(滑音拿掉只在偵測段數比題目多時才做;抖音錄音以擺動中心判音高、不再被切碎;curve-13(除錯資訊多了參考音 MIDI/Hz、每個偵測音的音名與八度,並可下載參考音與示範旋律 wav;curve-12(圖上的點與灰線畫在摺回八度後的位置、氣泡音瞬間掉八度的短段(約 0.2 秒內)折回;curve-11(整句差八度時加提醒、第 1 個音被標錯且用最吻合基準時加一行說明;curve-10(參考音基音最強、不再加強泛音;curve-9(八度折回只折孤立幀、切段:音間弱過渡段不占名額、連唱同音高相鄰兩音再起音拆開、尾音不再拆兩段;do 差距只寫高低幾個半音;curve-7:八度提醒:列出哪幾個音比示範低/高幾個八度;curve-6:自訂題目時也有「下一題(隨機新題)」;音高曲線圖+自訂題目+抖音碎片併回+同音連唱能量谷切段通則;判定同 v14.4:只判相對音高,不使用語音辨識;不列入正式頁)。</footer>
 </div>
 <script>
 // ===== 唱名唱回去:音高追蹤、切音、相對音高評分(純函式,可在 node 測試)=====
@@ -1626,6 +1626,7 @@ function buildDebug() {
   if (refMd != null) t.push('參考音 MIDI ' + refMd + ' = ' + noteNm(refMd) + ' = ' + f2(hzOf(refMd)) + ' Hz(' + (L.cfgNow.ref === 'start' ? '題目第一音' : 'do') + ';音名以 C4=MIDI 60 計;題目的 do = MIDI ' + L.doMidi + ' = ' + noteNm(L.doMidi) + ')');
   t.push('取樣率 ' + L.sr + ' Hz · 分析長度 ' + f2(L.anaS) + ' 秒 · 全錄 ' + f2(L.xAll.length / L.sr) + ' 秒 · 參考音 ' + L.cfgNow.ref + ' · ' + L.cfgNow.voice);
   if (L.cfgNow.ref !== 'none') t.push('參考音: ' + (L.refDbg && L.refDbg.ok ? '已播出(點擊後 ' + L.refDbg.lag + 'ms 開始)' : '播不出來') + (A.mask ? ' · 遮蔽錄音 ' + f2(A.mask.t0) + '~' + f2(A.mask.t1) + ' 秒' : ' · 錄音中未發現參考音,未遮蔽'));
+  { const dm = L.doMidi + L.cur.o[0]; t.push('示範旋律第一個音 MIDI ' + dm + ' = ' + noteNm(dm) + ' = ' + f2(hzOf(dm)) + ' Hz(示範旋律的 do = 題目的 do = MIDI ' + L.doMidi + ',和參考音同一個 do;按鈕與下載的示範都是這個高度)'); }
   const st = L.info.settings || {}; t.push('麥克風設定 EC=' + st.echoCancellation + ' NS=' + st.noiseSuppression + ' AGC=' + st.autoGainControl + ' rate=' + st.sampleRate);
   const vf = A.tr.fr.filter(a => a.v).length; t.push('音高幀 ' + A.tr.fr.length + ' 有聲 ' + vf + ' (' + Math.round(100 * vf / Math.max(1, A.tr.fr.length)) + '%) · 能量門檻 ' + f2(A.tr.gate * 1000) + '‰');
   { const q = L.asr || {}; t.push('語音辨識: ' + (q.status || '-') + ' · 文字「' + (q.text || '') + '」· 序列「' + ((q.seq || []).join(' ')) + '」· 唱名數 ' + (q.count >= 0 ? q.count : '-') + ' · 題目 ' + L.cur.o.length + ' · 偵測段數 ' + A.segs.length + (A.relaxed ? ' · 已用辨識數放寬補收' : '') + (A.asrSplit ? ' · 已用辨識輔助切分' : '') + (A.forced ? ' · 已用整軌強制對位' : '') + (A.quietAdded && A.quietAdded.length ? ' · 補收 ' + A.quietAdded.length : '')); }

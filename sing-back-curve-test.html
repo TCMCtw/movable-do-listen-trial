@@ -204,7 +204,7 @@
   </div>
 
 
-  <footer>獨立測試頁 build 2026-12-07 curve-7(八度提醒:列出哪幾個音比示範低/高幾個八度;curve-6:自訂題目時也有「下一題(隨機新題)」;音高曲線圖+自訂題目+抖音碎片併回+同音連唱能量谷切段通則;判定同 v14.4:只判相對音高,不使用語音辨識;不列入正式頁)。</footer>
+  <footer>獨立測試頁 build 2026-12-07 curve-8(切段:音間弱過渡段不占名額、連唱同音高相鄰兩音再起音拆開、尾音不再拆兩段;do 差距只寫高低幾個半音;curve-7:八度提醒:列出哪幾個音比示範低/高幾個八度;curve-6:自訂題目時也有「下一題(隨機新題)」;音高曲線圖+自訂題目+抖音碎片併回+同音連唱能量谷切段通則;判定同 v14.4:只判相對音高,不使用語音辨識;不列入正式頁)。</footer>
 </div>
 <script>
 // ===== 唱名唱回去:音高追蹤、切音、相對音高評分(純函式,可在 node 測試)=====
@@ -297,7 +297,26 @@ const SB = (function () {
       const cut = (a, b) => ({ t0: s.ts[a], t1: s.ts[b - 1], ms: s.ms.slice(a, b), rs: s.rs.slice(a, b), ts: s.ts.slice(a, b), max: s.max });
       return stepSplit(cut(0, bi)).concat(stepSplit(cut(bi, L)));
     };
-    const fin0 = []; segs.forEach(s => stepSplit(s).forEach(p => fin0.push(p)));
+    // v18 再起音切分通則(12/8,Ray 的 sol fa mi re do 錄音:fa 與 mi 只差 1 半音、連著唱,被併成一個 1 秒長段):
+    // 段內若有「能量局部低點(比前面峰值低 >=15%)之後又回升到低點的 1.6 倍以上」,而且低點處音高比兩側各低 >=0.6 半音(換音的滑入/凹陷),
+    // 就在低點切開。單純漸強/顫音沒有音高凹陷,不切。兩側至少各 12 帧。
+    const reAttack = s => {
+      const L = s.ms.length, H = 6; if (L < 36) return [s];
+      const sm = s.rs.map((v, i) => { let t = 0, c = 0; for (let k = Math.max(0, i - 1); k <= Math.min(L - 1, i + 1); k++) { t += s.rs[k]; c++; } return t / c; });
+      for (let i = 12; i <= L - 12; i++) {
+        let isMin = true; for (let k = i - H; k <= i + H && isMin; k++) if (k >= 0 && k < L && sm[k] < sm[i]) isMin = false; if (!isMin) continue;
+        let P = 0; for (let k = Math.max(0, i - 40); k < i; k++) P = Math.max(P, sm[k]);
+        let Q = 0; for (let k = i; k <= Math.min(L - 1, i + 25); k++) Q = Math.max(Q, sm[k]);
+        if (!(sm[i] <= 0.85 * P && Q >= 1.6 * sm[i])) continue;
+        const dipM = Math.min.apply(null, s.ms.slice(Math.max(0, i - 3), i + 4));
+        const lm = median(s.ms.slice(Math.max(0, i - 12), i - 4)), rm = median(s.ms.slice(i + 6, Math.min(L, i + 16)));
+        if (Math.min(lm, rm) - dipM < 0.6) continue;
+        const cut = (a, b) => ({ t0: s.ts[a], t1: s.ts[b - 1], ms: s.ms.slice(a, b), rs: s.rs.slice(a, b), ts: s.ts.slice(a, b), max: Math.max.apply(null, s.rs.slice(a, b)) });
+        return reAttack(cut(0, i)).concat(reAttack(cut(i, L)));
+      }
+      return [s];
+    };
+    const fin0 = []; segs.forEach(s => stepSplit(s).forEach(p => reAttack(p).forEach(q => fin0.push(q))));
     // v17 抖音併回通則:同一個長音因音高來回抖動(約 ±1 半音)被切成連續的幾小段,而且段與段之間沒有靜音、也沒有明顯的音量凹陷
     // (交界音量 >= 兩段中較大峰值的 60%),每段都是短段(<=16 帧≈0.16s;長的穩定平台是獨立音,不併)、各段中位數都在整體中位數 ±1.2 內,且至少有一次來回反向(不是單向階梯)→ 併成一個音。
     // 單向的連唱階梯(fa→mi)沒有反向,不併;同音重複(mi mi mi)有音量凹陷或靜音,不併。
@@ -324,7 +343,22 @@ const SB = (function () {
       }
       return out;
     };
-    const fin = mergeWobble(fin0);
+    // v18 尾音併回通則:一個音的收尾變小聲、音高飄約半個半音,被切成兩段(段間沒有靜音)。條件:間隔 <=0.06 秒、
+    // 後段比前段小聲(後段峰值 <=0.8 倍前段峰值)、兩段中位音高差 <=0.9 半音、後段沒有再起音(內部能量沒有從低點回升 1.6 倍)、合併後 <=1.5 秒 → 併成一個音。
+    // 不為了湊音數而拆音:這裡只做併回,段數是否足夠由後面的通則處理。
+    const mergeTail = arr => {
+      const out = [];
+      for (let i = 0; i < arr.length; i++) {
+        const x = out.length ? out[out.length - 1] : null, y = arr[i];
+        if (x && y.t0 - x.t1 <= 0.06 && y.ms.length >= 6 && Math.max.apply(null, y.rs) <= 0.8 * Math.max.apply(null, x.rs) && Math.abs(median(y.ms) - median(x.ms)) <= 0.9 && y.t1 - x.t0 <= 1.5) {
+          let reat = false; for (let k = 1; k < y.rs.length && !reat; k++) { let mn = y.rs[k]; for (let q = Math.max(0, k - 8); q <= k; q++) mn = Math.min(mn, y.rs[q]); if (mn > 0 && y.rs[k] >= 1.6 * mn) reat = true; }
+          if (!reat) { out[out.length - 1] = { t0: x.t0, t1: y.t1, ms: x.ms.concat(y.ms), rs: x.rs.concat(y.rs), ts: x.ts.concat(y.ts), max: Math.max.apply(null, x.rs.concat(y.rs)) }; continue; }
+        }
+        out.push(y);
+      }
+      return out;
+    };
+    const fin = mergeTail(mergeWobble(fin0));
     // 段的最終音高:以音量加權的中位數。安靜又雜的音(例如麥克風剛暖機的前兩個音),較響的 frame 訊噪比较好、音高比較可信
     const wmed = (ms, ws) => {
       const pr = ms.map((v, i) => [v, ws[i] || 0]).sort((p, q) => p[0] - q[0]);
@@ -377,6 +411,18 @@ const SB = (function () {
           if (!(x.m >= lo && x.m <= hi) || x.dur >= s[i - 1].dur || x.dur >= s[i + 1].dur || !x.ms || x.ms.length < 4) continue;
           const mm = x.m; let stab = 0; for (const v of x.ms) if (Math.abs(v - mm) <= 0.6) stab++;
           if (stab / x.ms.length < 0.55 && Math.abs(x.ms[x.ms.length - 1] - x.ms[0]) >= 1.0) { s.splice(i, 1); again = true; break; }
+        }
+      }
+    }
+    // v18 音間弱過渡段通則:段數比題目多時,很短(<=0.16s)、峰值音量不到前後兩段峰值較小者的 70%、緊貼前後(間隔 <0.1s)的段,是兩個音之間的音量凹陷處被追到的過渡音高,不是一個音,拿掉不占名額。
+    // (Ray 12-08 sol fa mi re do:mi 與 re 之間 0.09 秒的弱段 44.3,讓段數看起來多一個,結果把 fa 和 mi 併成一段。)
+    if (s.length > expectedN) {
+      const mx = q => (q.rs && q.rs.length) ? Math.max.apply(null, q.rs) : 0;
+      for (let again = true; again;) {
+        again = false;
+        for (let i = 1; i + 1 < s.length && s.length > expectedN; i++) {
+          const x = s[i], p = s[i - 1], n = s[i + 1];
+          if (x.dur <= 0.16 && x.rs && x.rs.length && x.t0 - p.t1 < 0.1 && n.t0 - x.t1 < 0.1 && mx(x) < 0.7 * Math.min(mx(p), mx(n))) { s.splice(i, 1); again = true; break; }
         }
       }
     }
@@ -1419,8 +1465,8 @@ function show(A, exp) {
     const what = r === 'start' ? '你唱的第一個音 ' : '你的 do ';
     const impl = r === 'start' ? raw : raw; // 起音與 do 皆以第一個音對比
     const rr = r === 'do' ? (p0 - cur.o[0]) - doMidi : raw; const octD = Math.round(rr / 12); const remD = rr - 12 * octD;
-    if (Math.abs(remD) < 0.5) rn = what + '和示範一樣高' + (octD ? '(差 ' + Math.abs(octD) + ' 個八度,不影響)' : '') + '。';
-    else rn = what + '比示範' + (remD > 0 ? '高' : '低') + ' ' + f1(Math.abs(remD)) + ' 個半音' + (octD ? '(另差 ' + Math.abs(octD) + ' 個八度)' : '') + '。這只是提醒,不影響這一題對不對。';
+    if (Math.abs(remD) < 0.5) rn = what + '和示範一樣高。';
+    else rn = what + '比示範' + (remD > 0 ? '高' : '低') + ' ' + f1(Math.abs(remD)) + ' 個半音。這只是提醒,不影響這一題對不對。';
   }
   $('refnote').textContent = rn;
   $('again').hidden = false; $('nextq').hidden = false; syncNR(); $('listenrow').hidden = false; $('demo').hidden = false;

@@ -206,7 +206,7 @@
   </div>
 
 
-  <footer>獨立測試頁 build 2026-12-07 curve-13(除錯資訊多了參考音 MIDI/Hz、每個偵測音的音名與八度,並可下載參考音與示範旋律 wav;curve-12(圖上的點與灰線畫在摺回八度後的位置、氣泡音瞬間掉八度的短段(約 0.2 秒內)折回;curve-11(整句差八度時加提醒、第 1 個音被標錯且用最吻合基準時加一行說明;curve-10(參考音基音最強、不再加強泛音;curve-9(八度折回只折孤立幀、切段:音間弱過渡段不占名額、連唱同音高相鄰兩音再起音拆開、尾音不再拆兩段;do 差距只寫高低幾個半音;curve-7:八度提醒:列出哪幾個音比示範低/高幾個八度;curve-6:自訂題目時也有「下一題(隨機新題)」;音高曲線圖+自訂題目+抖音碎片併回+同音連唱能量谷切段通則;判定同 v14.4:只判相對音高,不使用語音辨識;不列入正式頁)。</footer>
+  <footer>獨立測試頁 build 2026-12-07 curve-14(滑音拿掉只在偵測段數比題目多時才做;抖音錄音以擺動中心判音高、不再被切碎;curve-13(除錯資訊多了參考音 MIDI/Hz、每個偵測音的音名與八度,並可下載參考音與示範旋律 wav;curve-12(圖上的點與灰線畫在摺回八度後的位置、氣泡音瞬間掉八度的短段(約 0.2 秒內)折回;curve-11(整句差八度時加提醒、第 1 個音被標錯且用最吻合基準時加一行說明;curve-10(參考音基音最強、不再加強泛音;curve-9(八度折回只折孤立幀、切段:音間弱過渡段不占名額、連唱同音高相鄰兩音再起音拆開、尾音不再拆兩段;do 差距只寫高低幾個半音;curve-7:八度提醒:列出哪幾個音比示範低/高幾個八度;curve-6:自訂題目時也有「下一題(隨機新題)」;音高曲線圖+自訂題目+抖音碎片併回+同音連唱能量谷切段通則;判定同 v14.4:只判相對音高,不使用語音辨識;不列入正式頁)。</footer>
 </div>
 <script>
 // ===== 唱名唱回去:音高追蹤、切音、相對音高評分(純函式,可在 node 測試)=====
@@ -273,6 +273,16 @@ const SB = (function () {
         runs.forEach((r, ri) => { const L = r[1] - r[0]; if (fr[r[1] - 1].t - fr[r[0]].t > 0.2 || L < 3) return; const md = med(r);
           const ok = nb => nb && (nb[1] - nb[0]) >= 6 && Math.abs(med(nb) - md - 12) < 1.2; if (ok(runs[ri - 1]) || ok(runs[ri + 1])) r.fix = true; });
         runs.forEach(r => { if (r.fix) for (let k = r[0]; k < r[1]; k++) fr[k].m += 12; });
+        p = q + 1; } }
+    // v14 抖音(vibrato,合唱團長輩常見,約 4~7 Hz、±1~2 半音):連續有聲段內若音高規律地上下擺動,每一幀的音高改用前後約 0.2 秒(約一個抖音週期)的中位數,
+    // 也就是擺動的中心。不然抖音的每個波峰波谷都會被切成一小段,真正的音被切碎、選到偏高或偏低的碎片。沒有抖音的錄音完全不動。
+    { const mean = a => a.reduce((x, y) => x + y, 0) / a.length; let p = 0; while (p < fr.length) { if (!fr[p].v) { p++; continue; } let q = p; while (q + 1 < fr.length && fr[q + 1].v && fr[q + 1].t - fr[q].t < 0.03) q++;
+        const n = q - p + 1;
+        if (n >= 40) { const m = []; for (let k = p; k <= q; k++) m.push(fr[k].m); const d = m.map((v, i) => v - mean(m.slice(Math.max(0, i - 10), i + 11)));
+          // 抖音判定:擺動(超過 ±0.4 半音)至少 4 個半週期、且 75% 以上的半週期長度在 0.05~0.2 秒(約 2.5~10 Hz)、峰值中位數 ≥ 0.7 半音。單純的音與音之間滑動只有 0~3 個半週期,不會被判成抖音。
+          const cr = [], pks = []; let last = 0, pk = 0; d.forEach((v, i) => { if (Math.abs(v) < 0.4) { if (last && Math.abs(v) > Math.abs(pk)) pk = v; return; } const sg = v > 0 ? 1 : -1; if (last && sg !== last) { cr.push(fr[p + i].t); pks.push(Math.abs(pk)); pk = 0; } last = sg; if (Math.abs(v) > Math.abs(pk)) pk = v; });
+          const hc = []; for (let k = 1; k < cr.length; k++) hc.push(cr[k] - cr[k - 1]); const good = hc.filter(h => h >= 0.05 && h <= 0.2).length, pa = pks.slice(1).sort((x, y) => x - y), pm = pa.length ? pa[Math.floor(pa.length / 2)] : 0;
+          if (hc.length >= 4 && good / hc.length >= 0.75 && pm >= 0.7) { const sm = m.map((v, i) => median(m.slice(Math.max(0, i - 10), i + 11))); for (let k = p; k <= q; k++) fr[k].m = sm[k - p]; } }
         p = q + 1; } }
 
     const closeCur = () => { if (cur && cur.ms.length) segs.push(cur); cur = null; unv = 0; jump = 0; dip = 0; };
@@ -412,7 +422,7 @@ const SB = (function () {
       for (let i = s.length - 1; i >= 0 && s.length > expectedN; i--) { const x = s[i]; if (mv > 0 && Math.abs(x.m - mp) >= 12 && mr0(x) < 0.5 * mv) s.splice(i, 1); }
     }
     // 音與音之間極短(<=0.12s)、音高落在前後兩音之間的段是滑音,先拿掉,數量才算得準
-    for (let again = true; again;) { again = false; for (let i = 1; i + 1 < s.length; i++) { const w = 1.5, lo = Math.min(s[i - 1].m, s[i + 1].m) - w, hi = Math.max(s[i - 1].m, s[i + 1].m) + w; if (s[i].dur <= 0.12 && s[i].m >= lo && s[i].m <= hi) { s.splice(i, 1); again = true; break; } } }
+    for (let again = true; again;) { again = false; for (let i = 1; i + 1 < s.length && s.length > expectedN; i++) { const w = 1.5, lo = Math.min(s[i - 1].m, s[i + 1].m) - w, hi = Math.max(s[i - 1].m, s[i + 1].m) + w; if (s[i].dur <= 0.12 && s[i].m >= lo && s[i].m <= hi) { s.splice(i, 1); again = true; break; } } } // v14:段數不多於題目音數時不拿(那一段多半是真的短音,Ray 12-08 抖音案)
     // 過渡段通則(不限長度):內部音高單向連續漂移、沒有穩定平台(少於 55% 帧落在段中位數 ±0.6 內)、
     // 音高落在前後兩音之間、比前後音都短 → 是音與音之間的滑音,不是一個音,拿掉不占名額。
     // 只在段數比題目多時啟動(段數不夠時留著,寧可讓對齊層處理)。真實的音(哪怕是音階中短音)有穩定平台,不會被誤删。(Ray 12-04 sol 下滑尾案)
@@ -1650,4 +1660,4 @@ $('cpdbg').onclick = () => { try { navigator.clipboard.writeText(dbgData); $('cp
 
 </script>
 </body>
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   </html>
+  </html>

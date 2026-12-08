@@ -204,7 +204,7 @@
   </div>
 
 
-  <footer>獨立測試頁 build 2026-12-07 curve-6(自訂題目時也有「下一題(隨機新題)」;音高曲線圖+自訂題目+抖音碎片併回+同音連唱能量谷切段通則;判定同 v14.4:只判相對音高,不使用語音辨識;不列入正式頁)。</footer>
+  <footer>獨立測試頁 build 2026-12-07 curve-7(八度提醒改為指出哪幾個音差幾個八度;curve-6:自訂題目時也有「下一題(隨機新題)」;音高曲線圖+自訂題目+抖音碎片併回+同音連唱能量谷切段通則;判定同 v14.4:只判相對音高,不使用語音辨識;不列入正式頁)。</footer>
 </div>
 <script>
 // ===== 唱名唱回去:音高追蹤、切音、相對音高評分(純函式,可在 node 測試)=====
@@ -1396,7 +1396,18 @@ function show(A, exp) {
   if (g.allOk && g.extra > 0) lines.push('<span class="cap">(另外多聽到 ' + g.extra + ' 個雜音或短音,我先忽略了。)</span>');
   { const us = notes.filter(n => !n.missing && n.seg >= 0 && A.segs[n.seg] && A.segs[n.seg].splitUnsure).map(n => n.i + 1);
     if (us.length) lines.push('<span class="cap">(第 ' + us.join('、') + ' 個音和前後的音連在一起,我不能確定是不是分開唱的,先照音高算,不影響對錯。)</span>'); }
-  if (notes.some(n => !n.missing && n.ok && n.octave !== g.medOct)) lines.push('<span class="cap">(有些音跳了八度,音名是對的,不算錯。)</span>'); // 相對旋律八度中位數:整段都低/高八度不算跳,只有偏離主旋律八度的音才算
+  { const jm = notes.filter(n => !n.missing && n.ok && n.octave !== g.medOct); // 只改提示文字:相對旋律八度中位數,偏離主旋律八度的音
+    if (jm.length) {
+      let en = false; try { en = localStorage.getItem('tcmc-sb-lang') === 'en'; } catch (e) {}
+      const grp = {}; jm.forEach(n => { const d = n.octave - g.medOct; (grp[d] = grp[d] || []).push(n); });
+      const zhN = k => ({ 1: '一', 2: '兩', 3: '三' }[k] || k);
+      const parts = Object.keys(grp).map(Number).sort((a, b) => a - b).map(d => {
+        const ns = grp[d], k = Math.abs(d);
+        if (en) return 'note ' + ns.map(n => (n.i + 1) + ' (' + sylOf(cur.o[n.i]) + ')').join(', ') + ' ' + (ns.length > 1 ? 'were' : 'was') + ' sung ' + k + (k > 1 ? ' octaves ' : ' octave ') + (d < 0 ? 'lower' : 'higher') + ' than your other notes';
+        return '第 ' + ns.map(n => (n.i + 1)).join('、') + ' 個音(' + ns.map(n => sylOf(cur.o[n.i])).join('、') + ')唱得比你唱的其他音' + (d < 0 ? '低' : '高') + zhN(k) + '個八度';
+      });
+      lines.push('<span class="cap">' + (en ? '(Octave: ' + parts.join('; ') + '. Scoring is not affected.)' : '(八度提醒:' + parts.join(';') + '。不影響這題對錯。)') + '</span>');
+    } }
   $('verdict').innerHTML = lines.join('<br>');
   // 參考音提醒(不影響對錯)
   const n0 = notes.find(n => !n.missing && isFinite(n.midi)); // 八度提醒用第一個唱到的音的原始 MIDI 推算 do;g.base 是相對擬合值,八度位置任意,不能拿來比絕對音高

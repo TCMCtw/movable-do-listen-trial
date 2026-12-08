@@ -198,7 +198,7 @@
     <div class="controls" id="listenrow" hidden>
       <button type="button" class="btn" id="playmine">🔊 聽我唱的</button>
       <button type="button" class="btn" id="demo">▶ 原音示範旋律 <span style="color:#8FA3A0">Demo in the question's do</span></button>
-      <button type="button" class="btn" id="demo2" hidden>▶ 用你唱的音示範 <span style="color:#8FA3A0">Demo from your note</span></button>
+      <button type="button" class="btn" id="demo2" hidden>▶ 用你唱的音示範 <span style="color:#8FA3A0">Demo from your best-fit note</span></button>
       <button type="button" class="btn" id="playcmp" hidden>聽錯的音比較</button>
     </div>
     <div class="cap" id="cmpinfo" hidden></div>
@@ -210,7 +210,7 @@
   </div>
 
 
-  <footer>獨立測試頁 build 2026-12-07 curve-16(示範旋律兩個按鈕:「原音示範旋律」用題目的 do、和參考音同一個;「用你唱的音示範」用他唱的第一個音當 do;兩者都可在除錯區下載,除錯資訊印出兩者起音;評分不變);curve-15(加「請用直音唱」提醒:按鈕旁、說明、偵測到抖音且有音不準時的結果文字;圖上判錯的點與「聽錯的音比較」改用和文字同一把尺,比較音的正確音依他唱的八度與漂移;除錯資訊多一行示範旋律起音;示範旋律(按鈕與下載)的 do 改用參考音的 do(題目的 do),不再用學員唱的 do;評分不變;curve-14(滑音拿掉只在偵測段數比題目多時才做;抖音錄音以擺動中心判音高、不再被切碎;curve-13(除錯資訊多了參考音 MIDI/Hz、每個偵測音的音名與八度,並可下載參考音與示範旋律 wav;curve-12(圖上的點與灰線畫在摺回八度後的位置、氣泡音瞬間掉八度的短段(約 0.2 秒內)折回;curve-11(整句差八度時加提醒、第 1 個音被標錯且用最吻合基準時加一行說明;curve-10(參考音基音最強、不再加強泛音;curve-9(八度折回只折孤立幀、切段:音間弱過渡段不占名額、連唱同音高相鄰兩音再起音拆開、尾音不再拆兩段;do 差距只寫高低幾個半音;curve-7:八度提醒:列出哪幾個音比示範低/高幾個八度;curve-6:自訂題目時也有「下一題(隨機新題)」;音高曲線圖+自訂題目+抖音碎片併回+同音連唱能量谷切段通則;判定同 v14.4:只判相對音高,不使用語音辨識;不列入正式頁)。</footer>
+  <footer>獨立測試頁 build 2026-12-07 curve-17(「用你唱的音示範」改用評分實際用的基準(第一音是基準就用第一音,否則用最合的基準),除錯資訊標明基準與 MIDI;評分不變);curve-16(示範旋律兩個按鈕:「原音示範旋律」用題目的 do、和參考音同一個;「用你唱的音示範」用他唱的第一個音當 do;兩者都可在除錯區下載,除錯資訊印出兩者起音;評分不變);curve-15(加「請用直音唱」提醒:按鈕旁、說明、偵測到抖音且有音不準時的結果文字;圖上判錯的點與「聽錯的音比較」改用和文字同一把尺,比較音的正確音依他唱的八度與漂移;除錯資訊多一行示範旋律起音;示範旋律(按鈕與下載)的 do 改用參考音的 do(題目的 do),不再用學員唱的 do;評分不變;curve-14(滑音拿掉只在偵測段數比題目多時才做;抖音錄音以擺動中心判音高、不再被切碎;curve-13(除錯資訊多了參考音 MIDI/Hz、每個偵測音的音名與八度,並可下載參考音與示範旋律 wav;curve-12(圖上的點與灰線畫在摺回八度後的位置、氣泡音瞬間掉八度的短段(約 0.2 秒內)折回;curve-11(整句差八度時加提醒、第 1 個音被標錯且用最吻合基準時加一行說明;curve-10(參考音基音最強、不再加強泛音;curve-9(八度折回只折孤立幀、切段:音間弱過渡段不占名額、連唱同音高相鄰兩音再起音拆開、尾音不再拆兩段;do 差距只寫高低幾個半音;curve-7:八度提醒:列出哪幾個音比示範低/高幾個八度;curve-6:自訂題目時也有「下一題(隨機新題)」;音高曲線圖+自訂題目+抖音碎片併回+同音連唱能量谷切段通則;判定同 v14.4:只判相對音高,不使用語音辨識;不列入正式頁)。</footer>
 </div>
 <script>
 // ===== 唱名唱回去:音高追蹤、切音、相對音高評分(純函式,可在 node 測試)=====
@@ -1543,9 +1543,13 @@ $('again').onclick = () => { stopRef(); $('result').hidden = true; $('chart').hi
 $('nextq').onclick = () => newQ();
 function syncNR() { $('nextrand').hidden = $('nextq').hidden || !custom; }
 $('nextrand').onclick = () => { custom = null; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} newQ(); };
+function anchorDo(A, o) { // v17:評分用的 do 基準;只挪整個八度,讓示範落在他實際唱的音域(旋律相對關係不變)
+  let b = A.g.base; if (!isFinite(b)) return A.segs[0].m - o[0];
+  const ref = A.segs[0].m - o[0]; b += 12 * Math.round((ref - b) / 12); return b;
+}
 $('demo2').onclick = () => { // v16:用他唱的第一個音當 do 的正確旋律
   const L = window.__last; if (!(L && L.A.segs.length)) return;
-  const baseM = L.A.segs[0].m - cur.o[0], notes = []; let t = 0.05;
+  const baseM = anchorDo(L.A, cur.o), notes = []; let t = 0.05; // v17:用評分實際用的基準(第一音是基準就用第一音,否則用最合的基準)
   cur.o.forEach(o => { notes.push({ midi: baseM + o, t, d: 0.55 }); t += 0.65; });
   playUrl(seqWavUrl(notes));
 };
@@ -1634,7 +1638,7 @@ function buildDebug() {
   t.push('取樣率 ' + L.sr + ' Hz · 分析長度 ' + f2(L.anaS) + ' 秒 · 全錄 ' + f2(L.xAll.length / L.sr) + ' 秒 · 參考音 ' + L.cfgNow.ref + ' · ' + L.cfgNow.voice);
   if (L.cfgNow.ref !== 'none') t.push('參考音: ' + (L.refDbg && L.refDbg.ok ? '已播出(點擊後 ' + L.refDbg.lag + 'ms 開始)' : '播不出來') + (A.mask ? ' · 遮蔽錄音 ' + f2(A.mask.t0) + '~' + f2(A.mask.t1) + ' 秒' : ' · 錄音中未發現參考音,未遮蔽'));
   { const dm = L.doMidi + L.cur.o[0]; t.push('原音示範旋律第一個音 MIDI ' + dm + ' = ' + noteNm(dm) + ' = ' + f2(hzOf(dm)) + ' Hz(示範旋律的 do = 題目的 do = MIDI ' + L.doMidi + ',和參考音同一個 do;「原音示範」按鈕與下載都是這個高度)');
-    if (A.segs.length) { const dm2 = A.segs[0].m; t.push('用你唱的音示範第一個音 MIDI ' + f2(dm2) + ' = ' + noteNm(dm2) + ' = ' + f2(hzOf(dm2)) + ' Hz(他唱的第一個音;do = ' + f2(dm2 - L.cur.o[0]) + ')'); } else t.push('用你唱的音示範:沒有偵測到唱的音,不提供'); }
+    if (A.segs.length) { const dm2 = anchorDo(A, L.cur.o) + L.cur.o[0]; t.push('用你唱的音示範(基準=' + (A.g.firstBase ? '你唱的第一個音' : '評分用的最合基準,不是第一個音') + ')第一個音 MIDI ' + f2(dm2) + ' = ' + noteNm(dm2) + ' = ' + f2(hzOf(dm2)) + ' Hz(do = MIDI ' + f2(dm2 - L.cur.o[0]) + ';你實際唱的第一個音 MIDI ' + f2(A.segs[0].m) + ')'); } else t.push('用你唱的音示範:沒有偵測到唱的音,不提供'); }
   const st = L.info.settings || {}; t.push('麥克風設定 EC=' + st.echoCancellation + ' NS=' + st.noiseSuppression + ' AGC=' + st.autoGainControl + ' rate=' + st.sampleRate);
   const vf = A.tr.fr.filter(a => a.v).length; t.push('音高幀 ' + A.tr.fr.length + ' 有聲 ' + vf + ' (' + Math.round(100 * vf / Math.max(1, A.tr.fr.length)) + '%) · 能量門檻 ' + f2(A.tr.gate * 1000) + '‰');
   { const q = L.asr || {}; t.push('語音辨識: ' + (q.status || '-') + ' · 文字「' + (q.text || '') + '」· 序列「' + ((q.seq || []).join(' ')) + '」· 唱名數 ' + (q.count >= 0 ? q.count : '-') + ' · 題目 ' + L.cur.o.length + ' · 偵測段數 ' + A.segs.length + (A.relaxed ? ' · 已用辨識數放寬補收' : '') + (A.asrSplit ? ' · 已用辨識輔助切分' : '') + (A.forced ? ' · 已用整軌強制對位' : '') + (A.quietAdded && A.quietAdded.length ? ' · 補收 ' + A.quietAdded.length : '')); }
@@ -1652,7 +1656,7 @@ function buildDebug() {
     if (refMd != null) { const u = seqWavUrl([{ midi: refMd, t: 0, d: TONE_MAIN, clear: true }]); dlUrls.push(u); const a = $('dlref'); a.href = u; a.download = 'ref-tone-MIDI' + refMd + '-' + noteNm(refMd) + '.wav'; a.hidden = false; } else $('dlref').hidden = true;
     const baseM = L.doMidi, nts = []; /* v15:示範旋律的 do = 參考音的 do */ let tt = 0.05; L.cur.o.forEach(o => { nts.push({ midi: baseM + o, t: tt, d: 0.55 }); tt += 0.65; });
     const u2 = seqWavUrl(nts); dlUrls.push(u2); const a2 = $('dldemo'); a2.href = u2; a2.download = 'demo-melody-doMIDI' + L.doMidi + '-' + L.cur.o.map(sylOf).join('-') + '.wav'; a2.hidden = false;
-    if (A.segs.length) { const bm2 = A.segs[0].m - L.cur.o[0], n2 = []; let t2 = 0.05; L.cur.o.forEach(o => { n2.push({ midi: bm2 + o, t: t2, d: 0.55 }); t2 += 0.65; }); const u3 = seqWavUrl(n2); dlUrls.push(u3); const a3 = $('dldemo2'); a3.href = u3; a3.download = 'demo-from-your-note-start' + f2(bm2 + L.cur.o[0]) + '-' + L.cur.o.map(sylOf).join('-') + '.wav'; a3.hidden = false; } else $('dldemo2').hidden = true;
+    if (A.segs.length) { const bm2 = anchorDo(A, L.cur.o), n2 = []; let t2 = 0.05; L.cur.o.forEach(o => { n2.push({ midi: bm2 + o, t: t2, d: 0.55 }); t2 += 0.65; }); const u3 = seqWavUrl(n2); dlUrls.push(u3); const a3 = $('dldemo2'); a3.href = u3; a3.download = 'demo-from-your-note-start' + f2(bm2 + L.cur.o[0]) + '-' + L.cur.o.map(sylOf).join('-') + '.wav'; a3.hidden = false; } else $('dldemo2').hidden = true;
   } catch (e) {}
   if (L.xAll && L.xAll.length) {
     const u = URL.createObjectURL(wavBlob(L.xAll, L.sr)), nm = 'sing-back-' + Date.now() + '.wav';

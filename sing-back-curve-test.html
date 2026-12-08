@@ -111,6 +111,7 @@
     <div class="note">怎麼唱:① 按「🎤 開始唱」 ② 把唱名由左到右唱完 ③ 按「唱完了」。</div>
     <details class="more"><summary>更多說明</summary>
     <div class="note">這一頁練的是音與音之間的距離準不準。這一題只檢查相對音高是否準確,唱名只是地圖,不檢查你唱的字。不使用語音辨識,聲音只在你的裝置上處理。</div>
+    <div class="note">小提醒:請用直音唱,不要加抖音。抖音會讓音高上下擺動,機器比較難量準你想唱的那個高度;直音的結果最準。這只是建議,不影響評分的標準。</div>
     <div class="note">結果圖:灰色細線是你實際唱出的音高走勢,亮線是目標,點是這個音的判定(綠=準、紅=偏了,旁邊標高或低幾個半音)。想反覆練歌裡某一句,可用「自訂題目」自己排一句。</div>
     <div class="note">畫面給你一串唱名(例如 do mi sol do sol mi do),你把它唱出來。音高與評分都在你的手機或電腦裡處理。重點是音與音之間的距離對不對:以你唱的第一個音當作基準,後面每個音和它的距離要符合唱名。</div>
     <div class="note">所以你可以用自己舒服的高度唱,整句高一點或低一個八度都算對。每次唱完都會告訴你哪些音唱準了。沒有及格線,唱得好會慶祝,沒唱好也會告訴你哪裡可以再調整。</div>
@@ -124,6 +125,7 @@
     <div class="note" lang="en">How: 1) tap "🎤 Start" 2) sing the syllables left to right 3) tap "Done".</div>
     <details class="more"><summary>More</summary>
     <div class="note" lang="en">This page trains accurate distances between notes. It only checks whether your relative pitch is accurate; the syllables are just a map and the words you sing are not checked. No speech recognition is used; your voice stays on your device.</div>
+    <div class="note" lang="en">A gentle tip: please sing with a straight tone, without vibrato. Vibrato makes the pitch swing up and down, which makes it harder to measure the height you meant; a straight tone gives the most accurate result. This is only a suggestion and does not change how notes are scored.</div>
     <div class="note" lang="en">Result chart: the thin gray line is the pitch you actually sang, bright lines are the targets, and the dots are the verdict per note (green = in tune, red = off, labeled with semitones high or low). To drill one line from a song, build it with "Custom phrase".</div>
     <div class="note" lang="en">What this page trains: What this page trains: sight-singing with movable-do solfege. The screen shows a row of syllables, for example do mi sol do sol mi do, and you sing them out loud. Pitch and scoring are handled on your own phone or computer. What counts is the distance between notes: your first sung note becomes the reference, and every later note must land at the right interval from it. Singing the whole row higher, lower, or in another octave is all correct.</div>
     <div class="note" lang="en">How to sing: tap「🎤 開始唱」(Start), sing the syllables left to right, then tap「唱完了」(Done). Sing slowly: holding each note for about half a second to one second works best; fast singing is easy to miss. When the same syllable repeats in a row, separate each one slightly instead of holding one long note, so the detector can count them. In the result, green dots are notes in tune and red dots are off, labeled with how high or low in semitones (within 0.5 counts as in tune); the light band just above and below each note's line marks that in-tune range, and a phrase that slowly drifts higher or lower is not counted as a mistake (the chart removes that drift).「聽我唱的」replays your recording,「聽示範」plays the model, and when a note is off,「聽錯的音比較」plays your note and then the model so you can compare.</div>
@@ -184,6 +186,7 @@
     <div class="meterwrap" id="meterwrap" hidden><div id="meter"></div></div>
     <button type="button" class="btn tealt" id="go">🎤 開始唱</button>
     <button type="button" class="btn pri" id="stopbtn" hidden>唱完了</button>
+    <div class="cap" id="straightnote" style="text-align:center;font-size:12.5px;margin-top:6px">🎵 請用直音唱(不加抖音),音高才量得準。<br><span style="color:#8FA3A0">Sing with a straight tone (no vibrato) so your pitch can be measured accurately.</span></div>
     <div class="warn" id="micmsg" hidden></div>
     <div id="result" hidden>
       <div class="verdict" id="verdict"></div>
@@ -206,7 +209,7 @@
   </div>
 
 
-  <footer>獨立測試頁 build 2026-12-07 curve-14(滑音拿掉只在偵測段數比題目多時才做;抖音錄音以擺動中心判音高、不再被切碎;curve-13(除錯資訊多了參考音 MIDI/Hz、每個偵測音的音名與八度,並可下載參考音與示範旋律 wav;curve-12(圖上的點與灰線畫在摺回八度後的位置、氣泡音瞬間掉八度的短段(約 0.2 秒內)折回;curve-11(整句差八度時加提醒、第 1 個音被標錯且用最吻合基準時加一行說明;curve-10(參考音基音最強、不再加強泛音;curve-9(八度折回只折孤立幀、切段:音間弱過渡段不占名額、連唱同音高相鄰兩音再起音拆開、尾音不再拆兩段;do 差距只寫高低幾個半音;curve-7:八度提醒:列出哪幾個音比示範低/高幾個八度;curve-6:自訂題目時也有「下一題(隨機新題)」;音高曲線圖+自訂題目+抖音碎片併回+同音連唱能量谷切段通則;判定同 v14.4:只判相對音高,不使用語音辨識;不列入正式頁)。</footer>
+  <footer>獨立測試頁 build 2026-12-07 curve-15(加「請用直音唱」提醒:按鈕旁、說明、偵測到抖音且有音不準時的結果文字;圖上判錯的點與「聽錯的音比較」改用和文字同一把尺,比較音的正確音依他唱的八度與漂移;示範旋律(按鈕與下載)的 do 改用參考音的 do(題目的 do),不再用學員唱的 do;評分不變;curve-14(滑音拿掉只在偵測段數比題目多時才做;抖音錄音以擺動中心判音高、不再被切碎;curve-13(除錯資訊多了參考音 MIDI/Hz、每個偵測音的音名與八度,並可下載參考音與示範旋律 wav;curve-12(圖上的點與灰線畫在摺回八度後的位置、氣泡音瞬間掉八度的短段(約 0.2 秒內)折回;curve-11(整句差八度時加提醒、第 1 個音被標錯且用最吻合基準時加一行說明;curve-10(參考音基音最強、不再加強泛音;curve-9(八度折回只折孤立幀、切段:音間弱過渡段不占名額、連唱同音高相鄰兩音再起音拆開、尾音不再拆兩段;do 差距只寫高低幾個半音;curve-7:八度提醒:列出哪幾個音比示範低/高幾個八度;curve-6:自訂題目時也有「下一題(隨機新題)」;音高曲線圖+自訂題目+抖音碎片併回+同音連唱能量谷切段通則;判定同 v14.4:只判相對音高,不使用語音辨識;不列入正式頁)。</footer>
 </div>
 <script>
 // ===== 唱名唱回去:音高追蹤、切音、相對音高評分(純函式,可在 node 測試)=====
@@ -282,7 +285,7 @@ const SB = (function () {
           // 抖音判定:擺動(超過 ±0.4 半音)至少 4 個半週期、且 75% 以上的半週期長度在 0.05~0.2 秒(約 2.5~10 Hz)、峰值中位數 ≥ 0.7 半音。單純的音與音之間滑動只有 0~3 個半週期,不會被判成抖音。
           const cr = [], pks = []; let last = 0, pk = 0; d.forEach((v, i) => { if (Math.abs(v) < 0.4) { if (last && Math.abs(v) > Math.abs(pk)) pk = v; return; } const sg = v > 0 ? 1 : -1; if (last && sg !== last) { cr.push(fr[p + i].t); pks.push(Math.abs(pk)); pk = 0; } last = sg; if (Math.abs(v) > Math.abs(pk)) pk = v; });
           const hc = []; for (let k = 1; k < cr.length; k++) hc.push(cr[k] - cr[k - 1]); const good = hc.filter(h => h >= 0.05 && h <= 0.2).length, pa = pks.slice(1).sort((x, y) => x - y), pm = pa.length ? pa[Math.floor(pa.length / 2)] : 0;
-          if (hc.length >= 4 && good / hc.length >= 0.75 && pm >= 0.7) { const sm = m.map((v, i) => median(m.slice(Math.max(0, i - 10), i + 11))); for (let k = p; k <= q; k++) fr[k].m = sm[k - p]; } }
+          if (hc.length >= 4 && good / hc.length >= 0.75 && pm >= 0.7) { const sm = m.map((v, i) => median(m.slice(Math.max(0, i - 10), i + 11))); for (let k = p; k <= q; k++) fr[k].m = sm[k - p]; tr.vibrato = true; } }
         p = q + 1; } }
 
     const closeCur = () => { if (cur && cur.ms.length) segs.push(cur); cur = null; unv = 0; jump = 0; dip = 0; };
@@ -1479,6 +1482,7 @@ function show(A, exp) {
     } }
   // v11 說明:最吻合基準被採用、而第 1 個音被標錯時,講明基準是什麼(只加文字,不動判定)。(Ray 12-08)
   { let en = false; try { en = localStorage.getItem('tcmc-sb-lang') === 'en'; } catch (e) {} const a0 = notes[0]; if (a0 && !a0.missing && !a0.ok && isFinite(a0.err) && g.firstBase === false) { const v0 = a0.err; lines.push(en ? 'Judged against the notes you sang most consistently: your 1st note is ' + f1(Math.abs(v0)) + ' semitones ' + (v0 > 0 ? 'higher' : 'lower') + ' than the others.' : '以你唱得最一致的音為基準,第 1 個音和其他音比起來偏' + (v0 > 0 ? '高' : '低') + ' ' + f1(Math.abs(v0)) + ' 個半音。'); } }
+  if (A.tr && A.tr.vibrato && okN < N) lines.push('<span class="cap">偵測到抖音。抖音會讓音高較難量準,用直音再試一次會更準。<br>Vibrato detected: it makes pitch harder to measure. Try again with a straight tone for a more accurate result.</span>');
   $('verdict').innerHTML = lines.join('<br>');
   // 參考音提醒(不影響對錯)
   const n0 = notes.find(n => !n.missing && isFinite(n.midi)); // 八度提醒用第一個唱到的音的原始 MIDI 推算 do;g.base 是相對擬合值,八度位置任意,不能拿來比絕對音高
@@ -1519,7 +1523,7 @@ function show(A, exp) {
 function drawChart(A, exp) {
   const cv = $('chart'); cv.hidden = false; $('chartcap').hidden = false; const W = cv.width = Math.min(640, cv.parentElement.clientWidth - 8), H = cv.height = 210; const ctx = cv.getContext('2d');
   ctx.clearRect(0, 0, W, H); const N = exp.length; const L = 40, R = 6, T = 22, B = 26, slot = (W - L - R) / N;
-  const shownErr = nn => (nn.ok && isFinite(nn.errAdj) && Math.abs(nn.err) > 0.5) ? nn.errAdj : nn.err; // 與判定同一把尺:靠「整句漂移修正」判準的音,圖上也畫修正後位置
+  const shownErr = nn => { if (!nn.ok) { const dd = dispDev(A.g, nn); if (isFinite(dd.v)) return dd.v; } return (nn.ok && isFinite(nn.errAdj) && Math.abs(nn.err) > 0.5) ? nn.errAdj : nn.err; }; // v15:判錯的音圖上也用和文字同一把尺(扣整句漂移、有落點用落點偏差) // 與判定同一把尺:靠「整句漂移修正」判準的音,圖上也畫修正後位置
   const relOf = nn => exp[nn.i] + shownErr(nn); // v12:八度不計分,圖上也畫在摺回(最近八度)的位置,與文字的高低數字同一個(Ray 12-08 iPhone sol 低八度案)
   const curves = A.g.notes.map(nn => { if (nn.missing || nn.seg < 0 || !A.segs[nn.seg]) return null; const sg = A.segs[nn.seg]; const ms = sg.ms.slice().sort((p, q) => p - q), med = ms[Math.floor(ms.length / 2)], c = relOf(nn); return sg.ts.map((t, k) => ({ f: (t - sg.ts[0]) / Math.max(0.05, sg.ts[sg.ts.length - 1] - sg.ts[0]), v: c + (sg.ms[k] - med) })); });
   const vals = A.g.notes.filter(nn => !nn.missing).map(relOf); curves.forEach(c => { if (c) c.forEach(p => vals.push(p.v)); });
@@ -1539,8 +1543,7 @@ $('nextq').onclick = () => newQ();
 function syncNR() { $('nextrand').hidden = $('nextq').hidden || !custom; }
 $('nextrand').onclick = () => { custom = null; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} newQ(); };
 $('demo').onclick = () => {
-  const L = window.__last; // 以學員自己的 do 播(還沒唱過就用題目的 do)
-  const baseM = (L && L.A.segs.length) ? L.A.segs[0].m - cur.o[0] : doMidi;
+  const baseM = doMidi; // v15:示範旋律的 do = 參考音的 do(題目的 do),和起音是同一個 do;不再用學員唱的 do
   const notes = []; let t = 0.05;
   cur.o.forEach(o => { notes.push({ midi: baseM + o, t, d: 0.55 }); t += 0.65; });
   playUrl(seqWavUrl(notes));
@@ -1582,7 +1585,8 @@ $('playcmp').onclick = () => {
   const L = window.__last, w = window.__cmp; if (!L || !w || !w.length) return;
   const exp2 = L.cur.o.map(o => o - L.cur.o[0]), items = [];
   w.forEach(n2 => {
-    items.push({ tone: L.A.g.base + exp2[n2.i] }); // 以學生自己的 do 推算的正確音
+    const dd = dispDev(L.A.g, n2), sg = (n2.seg >= 0) ? L.A.segs[n2.seg] : null; // v15:正確音 = 他唱的音高 − 文字說的偏差,所以聽到的差距就是文字寫的數字,且自動在他那個音的八度
+    items.push({ tone: (sg && isFinite(dd.v)) ? sg.m - dd.v : L.A.g.base + exp2[n2.i] });
     if (n2.seg >= 0 && L.A.segs[n2.seg]) items.push({ sung: [L.A.segs[n2.seg].t0, L.A.segs[n2.seg].t1] });
   });
   if (items.length) playUrl(compWavUrl(items, L.sr));
@@ -1637,7 +1641,7 @@ function buildDebug() {
   dlUrls.forEach(u => { try { URL.revokeObjectURL(u); } catch (e) {} }); dlUrls = [];
   try { // 參考音與示範旋律也能下載(和「這次錄音」同一種下載方式)
     if (refMd != null) { const u = seqWavUrl([{ midi: refMd, t: 0, d: TONE_MAIN, clear: true }]); dlUrls.push(u); const a = $('dlref'); a.href = u; a.download = 'ref-tone-MIDI' + refMd + '-' + noteNm(refMd) + '.wav'; a.hidden = false; } else $('dlref').hidden = true;
-    const baseM = A.segs.length ? A.segs[0].m - L.cur.o[0] : L.doMidi, nts = []; let tt = 0.05; L.cur.o.forEach(o => { nts.push({ midi: baseM + o, t: tt, d: 0.55 }); tt += 0.65; });
+    const baseM = L.doMidi, nts = []; /* v15:示範旋律的 do = 參考音的 do */ let tt = 0.05; L.cur.o.forEach(o => { nts.push({ midi: baseM + o, t: tt, d: 0.55 }); tt += 0.65; });
     const u2 = seqWavUrl(nts); dlUrls.push(u2); const a2 = $('dldemo'); a2.href = u2; a2.download = 'demo-melody-' + L.cur.o.map(sylOf).join('-') + '.wav'; a2.hidden = false;
   } catch (e) {}
   if (L.xAll && L.xAll.length) {

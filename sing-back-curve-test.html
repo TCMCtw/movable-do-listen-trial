@@ -191,7 +191,7 @@
     </div>
     <canvas id="chart" hidden></canvas>
     <div class="cap" id="chartcap" hidden>淡灰色細線＝你實際唱出的音高走勢;亮綠線＝每個音的正確音高;色塊＝這個音可偏高偏低的範圍(±0.5 半音),點在色塊內算準(綠),在色塊外算不準(紅)。整句慢慢走高或走低不算錯,圖已先扣掉這個漂移再畫。<br><span style="color:#8FA3A0">The thin gray curve is the pitch you actually sang. Each bright line is a note's exact pitch. The band shows how far above or below a note still counts (±0.5 semitone): a dot inside the band is in tune (green), outside is off (red). A phrase that slowly drifts higher or lower is not a mistake: the chart removes that drift before drawing.</span></div>
-    <details id="dbg" hidden style="margin:8px 0"><summary style="cursor:pointer;color:var(--muted);font-size:13px">除錯資訊(有問題時截圖給我們)</summary><pre id="dbgtxt" style="white-space:pre-wrap;word-break:break-all;font-size:11px;color:#cfe0dd;background:#1a2a32;border-radius:8px;padding:8px;margin:6px 0"></pre><div class="controls"><button type="button" class="btn" id="cpdbg" style="font-size:13px;padding:5px 10px">複製這些資訊</button><a class="btn" id="dlwav" style="font-size:13px;padding:5px 10px;text-decoration:none">下載這次錄音(wav)</a></div><div id="rechist" style="font-size:13px;color:var(--muted);margin-top:6px"></div></details>
+    <details id="dbg" hidden style="margin:8px 0"><summary style="cursor:pointer;color:var(--muted);font-size:13px">除錯資訊(有問題時截圖給我們)</summary><pre id="dbgtxt" style="white-space:pre-wrap;word-break:break-all;font-size:11px;color:#cfe0dd;background:#1a2a32;border-radius:8px;padding:8px;margin:6px 0"></pre><div class="controls"><button type="button" class="btn" id="cpdbg" style="font-size:13px;padding:5px 10px">複製這些資訊</button><a class="btn" id="dlwav" style="font-size:13px;padding:5px 10px;text-decoration:none">下載這次錄音(wav)</a><a class="btn" id="dlref" style="font-size:13px;padding:5px 10px;text-decoration:none" hidden>下載參考音(wav)</a><a class="btn" id="dldemo" style="font-size:13px;padding:5px 10px;text-decoration:none" hidden>下載示範旋律(wav)</a></div><div id="rechist" style="font-size:13px;color:var(--muted);margin-top:6px"></div></details>
     <div class="controls" id="listenrow" hidden>
       <button type="button" class="btn" id="playmine">🔊 聽我唱的</button>
       <button type="button" class="btn" id="demo">▶ 聽示範</button>
@@ -206,7 +206,7 @@
   </div>
 
 
-  <footer>獨立測試頁 build 2026-12-07 curve-12(圖上的點與灰線畫在摺回八度後的位置、氣泡音瞬間掉八度的短段(約 0.2 秒內)折回;curve-11(整句差八度時加提醒、第 1 個音被標錯且用最吻合基準時加一行說明;curve-10(參考音基音最強、不再加強泛音;curve-9(八度折回只折孤立幀、切段:音間弱過渡段不占名額、連唱同音高相鄰兩音再起音拆開、尾音不再拆兩段;do 差距只寫高低幾個半音;curve-7:八度提醒:列出哪幾個音比示範低/高幾個八度;curve-6:自訂題目時也有「下一題(隨機新題)」;音高曲線圖+自訂題目+抖音碎片併回+同音連唱能量谷切段通則;判定同 v14.4:只判相對音高,不使用語音辨識;不列入正式頁)。</footer>
+  <footer>獨立測試頁 build 2026-12-07 curve-13(除錯資訊多了參考音 MIDI/Hz、每個偵測音的音名與八度,並可下載參考音與示範旋律 wav;curve-12(圖上的點與灰線畫在摺回八度後的位置、氣泡音瞬間掉八度的短段(約 0.2 秒內)折回;curve-11(整句差八度時加提醒、第 1 個音被標錯且用最吻合基準時加一行說明;curve-10(參考音基音最強、不再加強泛音;curve-9(八度折回只折孤立幀、切段:音間弱過渡段不占名額、連唱同音高相鄰兩音再起音拆開、尾音不再拆兩段;do 差距只寫高低幾個半音;curve-7:八度提醒:列出哪幾個音比示範低/高幾個八度;curve-6:自訂題目時也有「下一題(隨機新題)」;音高曲線圖+自訂題目+抖音碎片併回+同音連唱能量谷切段通則;判定同 v14.4:只判相對音高,不使用語音辨識;不列入正式頁)。</footer>
 </div>
 <script>
 // ===== 唱名唱回去:音高追蹤、切音、相對音高評分(純函式,可在 node 測試)=====
@@ -1594,6 +1594,10 @@ function wavBlob(x, sr) {
   return new Blob([out.buffer], { type: 'audio/wav' });
 }
 let dbgData = '';
+const NN = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+function noteNm(m) { const r = Math.round(m); return NN[((r % 12) + 12) % 12] + (Math.floor(r / 12) - 1); } // 音名以 C4=MIDI 60 計(中央 C)
+function hzOf(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+let dlUrls = [];
 const recHist = []; // v14:自動保留最近 5 次錄音(只在本機記憶體,重新整理即消失)
 function renderRecHist() {
   const d = $('rechist'); if (!d) return;
@@ -1604,6 +1608,8 @@ function buildDebug() {
   const L = window.__last; if (!L) return; const A = L.A, g = A.g, exp = L.cur.o.map(o => o - L.cur.o[0]); const f2 = v => isFinite(v) ? (Math.round(v * 100) / 100).toFixed(2) : '-';
   const t = [];
   t.push('裝置: ' + navigator.userAgent.replace(/\s+/g, ' ').slice(0, 120));
+  const refMd = L.cfgNow.ref !== 'none' ? L.doMidi + (L.cfgNow.ref === 'start' ? L.cur.o[0] : 0) : null;
+  if (refMd != null) t.push('參考音 MIDI ' + refMd + ' = ' + noteNm(refMd) + ' = ' + f2(hzOf(refMd)) + ' Hz(' + (L.cfgNow.ref === 'start' ? '題目第一音' : 'do') + ';音名以 C4=MIDI 60 計;題目的 do = MIDI ' + L.doMidi + ' = ' + noteNm(L.doMidi) + ')');
   t.push('取樣率 ' + L.sr + ' Hz · 分析長度 ' + f2(L.anaS) + ' 秒 · 全錄 ' + f2(L.xAll.length / L.sr) + ' 秒 · 參考音 ' + L.cfgNow.ref + ' · ' + L.cfgNow.voice);
   if (L.cfgNow.ref !== 'none') t.push('參考音: ' + (L.refDbg && L.refDbg.ok ? '已播出(點擊後 ' + L.refDbg.lag + 'ms 開始)' : '播不出來') + (A.mask ? ' · 遮蔽錄音 ' + f2(A.mask.t0) + '~' + f2(A.mask.t1) + ' 秒' : ' · 錄音中未發現參考音,未遮蔽'));
   const st = L.info.settings || {}; t.push('麥克風設定 EC=' + st.echoCancellation + ' NS=' + st.noiseSuppression + ' AGC=' + st.autoGainControl + ' rate=' + st.sampleRate);
@@ -1611,13 +1617,19 @@ function buildDebug() {
   { const q = L.asr || {}; t.push('語音辨識: ' + (q.status || '-') + ' · 文字「' + (q.text || '') + '」· 序列「' + ((q.seq || []).join(' ')) + '」· 唱名數 ' + (q.count >= 0 ? q.count : '-') + ' · 題目 ' + L.cur.o.length + ' · 偵測段數 ' + A.segs.length + (A.relaxed ? ' · 已用辨識數放寬補收' : '') + (A.asrSplit ? ' · 已用辨識輔助切分' : '') + (A.forced ? ' · 已用整軌強制對位' : '') + (A.quietAdded && A.quietAdded.length ? ' · 補收 ' + A.quietAdded.length : '')); }
   t.push('題目 ' + L.cur.o.map(sylOf).join(' ') + ' · 期待(相對第一音半音) ' + exp.join(' '));
   t.push('偵測到 ' + A.segs.length + ' 個音(原始切出 ' + A.raw.length + ' 段);基準 do=' + f2(g.base) + ' MIDI' + (g.firstBase ? '(第一個音)' : '(以最吻合的音推算)') + ',漂移 ' + f2(g.slope) + '/音');
-  t.push('#  時間(s)   MIDI   對基準  音量‰  對應題目  誤差');
+  t.push('#  時間(s)   MIDI(音名 Hz)   對基準  音量‰  對應題目  誤差  八度(0=和第一音同八度)');
   const asgOf = {}; g.notes.forEach(n => { if (n.seg >= 0) asgOf[n.seg] = n; });
-  A.segs.forEach((s, i) => { const n = asgOf[i]; t.push((i + 1) + '  ' + f2(s.t0) + '-' + f2(s.t1) + '  ' + f2(s.m) + '  ' + f2(s.m - g.base) + '  ' + f2(1000 * (s.rs && s.rs.length ? s.rs.reduce((a, b) => a + b, 0) / s.rs.length : NaN)) + '  ' + (n ? (n.i + 1) + ' ' + sylOf(L.cur.o[n.i]) : '(略過)') + '  ' + (n ? f2(n.err) + (n.ok ? ' ✓' : ' ✗') : '')); });
+  A.segs.forEach((s, i) => { const n = asgOf[i]; t.push((i + 1) + '  ' + f2(s.t0) + '-' + f2(s.t1) + '  ' + f2(s.m) + '(' + noteNm(s.m) + ' ' + Math.round(hzOf(s.m)) + ')  ' + f2(s.m - g.base) + '  ' + f2(1000 * (s.rs && s.rs.length ? s.rs.reduce((a, b) => a + b, 0) / s.rs.length : NaN)) + '  ' + (n ? (n.i + 1) + ' ' + sylOf(L.cur.o[n.i]) : '(略過)') + '  ' + (n ? f2(n.err) + (n.ok ? ' ✓' : ' ✗') + '  ' + n.octave : '')); });
   const tr = A.tr.fr.filter((a, i) => i % 5 === 0).map(a => a.v ? a.m.toFixed(1) : '.').join(' ');
   t.push('音高軌跡(每 0.05 秒 MIDI,.=沒聲音): ' + tr);
   if (micFailLog.length) { t.push('麥克風啟動失敗紀錄:'); micFailLog.forEach(s => t.push('  ' + s)); }
   dbgData = t.join('\n'); $('dbgtxt').textContent = dbgData; $('dbg').hidden = false;
+  dlUrls.forEach(u => { try { URL.revokeObjectURL(u); } catch (e) {} }); dlUrls = [];
+  try { // 參考音與示範旋律也能下載(和「這次錄音」同一種下載方式)
+    if (refMd != null) { const u = seqWavUrl([{ midi: refMd, t: 0, d: TONE_MAIN, clear: true }]); dlUrls.push(u); const a = $('dlref'); a.href = u; a.download = 'ref-tone-MIDI' + refMd + '-' + noteNm(refMd) + '.wav'; a.hidden = false; } else $('dlref').hidden = true;
+    const baseM = A.segs.length ? A.segs[0].m - L.cur.o[0] : L.doMidi, nts = []; let tt = 0.05; L.cur.o.forEach(o => { nts.push({ midi: baseM + o, t: tt, d: 0.55 }); tt += 0.65; });
+    const u2 = seqWavUrl(nts); dlUrls.push(u2); const a2 = $('dldemo'); a2.href = u2; a2.download = 'demo-melody-' + L.cur.o.map(sylOf).join('-') + '.wav'; a2.hidden = false;
+  } catch (e) {}
   if (L.xAll && L.xAll.length) {
     const u = URL.createObjectURL(wavBlob(L.xAll, L.sr)), nm = 'sing-back-' + Date.now() + '.wav';
     $('dlwav').href = u; $('dlwav').download = nm;
@@ -1638,4 +1650,4 @@ $('cpdbg').onclick = () => { try { navigator.clipboard.writeText(dbgData); $('cp
 
 </script>
 </body>
-  </html>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   </html>

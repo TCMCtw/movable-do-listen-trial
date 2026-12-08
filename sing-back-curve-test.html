@@ -206,7 +206,7 @@
   </div>
 
 
-  <footer>獨立測試頁 build 2026-12-07 curve-11(第 1 個音被標錯且用最吻合基準時加一行說明;curve-10(參考音基音最強、不再加強泛音;curve-9(八度折回只折孤立幀、切段:音間弱過渡段不占名額、連唱同音高相鄰兩音再起音拆開、尾音不再拆兩段;do 差距只寫高低幾個半音;curve-7:八度提醒:列出哪幾個音比示範低/高幾個八度;curve-6:自訂題目時也有「下一題(隨機新題)」;音高曲線圖+自訂題目+抖音碎片併回+同音連唱能量谷切段通則;判定同 v14.4:只判相對音高,不使用語音辨識;不列入正式頁)。</footer>
+  <footer>獨立測試頁 build 2026-12-07 curve-11(整句差八度時加提醒、第 1 個音被標錯且用最吻合基準時加一行說明;curve-10(參考音基音最強、不再加強泛音;curve-9(八度折回只折孤立幀、切段:音間弱過渡段不占名額、連唱同音高相鄰兩音再起音拆開、尾音不再拆兩段;do 差距只寫高低幾個半音;curve-7:八度提醒:列出哪幾個音比示範低/高幾個八度;curve-6:自訂題目時也有「下一題(隨機新題)」;音高曲線圖+自訂題目+抖音碎片併回+同音連唱能量谷切段通則;判定同 v14.4:只判相對音高,不使用語音辨識;不列入正式頁)。</footer>
 </div>
 <script>
 // ===== 唱名唱回去:音高追蹤、切音、相對音高評分(純函式,可在 node 測試)=====
@@ -1470,8 +1470,20 @@ function show(A, exp) {
     const what = r === 'start' ? '你唱的第一個音 ' : '你的 do ';
     const impl = r === 'start' ? raw : raw; // 起音與 do 皆以第一個音對比
     const rr = r === 'do' ? (p0 - cur.o[0]) - doMidi : raw; const octD = Math.round(rr / 12); const remD = rr - 12 * octD;
-    if (Math.abs(remD) < 0.5) rn = what + '和示範一樣高。';
-    else rn = what + '比示範' + (remD > 0 ? '高' : '低') + ' ' + f1(Math.abs(remD)) + ' 個半音。這只是提醒,不影響這一題對不對。';
+    let enL = false; try { enL = localStorage.getItem('tcmc-sb-lang') === 'en'; } catch (e) {}
+    // v11 整句八度提醒(Ray 12-08「音高低八度要說」,不計分):整句與示範差一個以上八度時,把八度和零頭一起講;只加文字
+    const zhK = k => ({ 1: '一', 2: '兩', 3: '三' }[k] || String(k));
+    const noScore = '這只是提醒,不影響這一題對不對。';
+    if (octD === 0) {
+      if (Math.abs(remD) < 0.5) rn = what + '和示範一樣高。';
+      else rn = what + '比示範' + (remD > 0 ? '高' : '低') + ' ' + f1(Math.abs(remD)) + ' 個半音。' + noScore;
+    } else {
+      const dirO = octD < 0 ? '低' : '高', kk = Math.abs(octD);
+      if (enL) rn = 'Reminder: ' + (r === 'start' ? 'your first note' : 'your do') + ' is ' + kk + ' octave' + (kk > 1 ? 's ' : ' ') + (octD < 0 ? 'lower' : 'higher') + ' than the demo' + (Math.abs(remD) < 0.5 ? '' : (remD * octD > 0 ? ' and another ' : ', then ' + (remD > 0 ? 'higher by ' : 'lower by ')) + f1(Math.abs(remD)) + ' semitones') + '. Not scored.';
+      else if (Math.abs(remD) < 0.5) rn = '提醒:' + what + '和示範同音名,但比示範' + dirO + '了' + zhK(kk) + '個八度。' + noScore;
+      else if (remD * octD > 0) rn = '提醒:' + what + '比示範' + dirO + '了' + zhK(kk) + '個八度又 ' + f1(Math.abs(remD)) + ' 個半音。' + noScore;
+      else rn = '提醒:' + what + '比示範' + dirO + '了' + zhK(kk) + '個八度,再' + (remD > 0 ? '高' : '低') + ' ' + f1(Math.abs(remD)) + ' 個半音。' + noScore;
+    }
   }
   $('refnote').textContent = rn;
   $('again').hidden = false; $('nextq').hidden = false; syncNR(); $('listenrow').hidden = false; $('demo').hidden = false;
@@ -1616,4 +1628,4 @@ $('cpdbg').onclick = () => { try { navigator.clipboard.writeText(dbgData); $('cp
 
 </script>
 </body>
-      </html>
+  </html>

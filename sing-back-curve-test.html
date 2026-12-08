@@ -199,11 +199,12 @@
     <div class="controls">
       <button type="button" class="btn pri" id="again" hidden>再唱一次</button>
       <button type="button" class="btn" id="nextq" hidden>下一題</button>
+      <button type="button" class="btn" id="nextrand" hidden>下一題(隨機新題)</button>
     </div>
   </div>
 
 
-  <footer>獨立測試頁 build 2026-12-07 curve-5(音高曲線圖+自訂題目+抖音碎片併回+同音連唱能量谷切段通則;判定同 v14.4:只判相對音高,不使用語音辨識;不列入正式頁)。</footer>
+  <footer>獨立測試頁 build 2026-12-07 curve-6(自訂題目時也有「下一題(隨機新題)」;音高曲線圖+自訂題目+抖音碎片併回+同音連唱能量谷切段通則;判定同 v14.4:只判相對音高,不使用語音辨識;不列入正式頁)。</footer>
 </div>
 <script>
 // ===== 唱名唱回去:音高追蹤、切音、相對音高評分(純函式,可在 node 測試)=====
@@ -1151,7 +1152,7 @@ function newQ() {
   cur = nextPhrase(); pickDo(); stopRec(true);
   const sy = $('sylrow'); sy.innerHTML = '';
   cur.o.forEach((o, i) => { const d = document.createElement('div'); d.className = 'syl'; d.id = 'sy' + i; d.innerHTML = chipHtml(o); sy.appendChild(d); });
-  $('result').hidden = true; $('chart').hidden = true; $('chartcap').hidden = true; $('again').hidden = true; $('nextq').hidden = true; $('listenrow').hidden = true; $('playcmp').hidden = true; $('cmpinfo').hidden = true; $('stopbtn').hidden = true; $('micmsg').hidden = true;
+  $('result').hidden = true; $('chart').hidden = true; $('chartcap').hidden = true; $('again').hidden = true; $('nextq').hidden = true; syncNR(); $('listenrow').hidden = true; $('playcmp').hidden = true; $('cmpinfo').hidden = true; $('stopbtn').hidden = true; $('micmsg').hidden = true;
   $('go').hidden = false; $('go').disabled = false; setStatus('準備好了就按下面的大按鈕,然後把上面的唱名唱出來。');
   $('nextq').textContent = custom ? '換個調再唱這一句' : '下一題'; renderCustomUI();
 }
@@ -1345,7 +1346,7 @@ function show(A, exp) {
   const ambSet = {}; Object.keys(bd.byTarget).forEach(m => { ambSet[m] = 1; ambSet[bd.byTarget[m].b] = 1; });
   if (!A.segs.length) {
     $('verdict').innerHTML = '<b>這次沒聽到唱的聲音。</b>靠近麥克風一點、再大聲一點,按「再唱一次」試試。';
-    $('refnote').textContent = ''; $('again').hidden = false; $('nextq').hidden = false; $('chart').hidden = true; $('chartcap').hidden = true; $('listenrow').hidden = false; $('demo').hidden = false; $('playcmp').hidden = true; $('cmpinfo').hidden = true; setStatus('沒收到聲音,再來一次。'); return;
+    $('refnote').textContent = ''; $('again').hidden = false; $('nextq').hidden = false; syncNR(); $('chart').hidden = true; $('chartcap').hidden = true; $('listenrow').hidden = false; $('demo').hidden = false; $('playcmp').hidden = true; $('cmpinfo').hidden = true; setStatus('沒收到聲音,再來一次。'); return;
   }
   const heardSeq = (window.__last && window.__last.asr && window.__last.asr.seq) || [];
   const expSeq = cur.o.map(sylOf);
@@ -1411,7 +1412,7 @@ function show(A, exp) {
     else rn = what + '比示範' + (remD > 0 ? '高' : '低') + ' ' + f1(Math.abs(remD)) + ' 個半音' + (octD ? '(另差 ' + Math.abs(octD) + ' 個八度)' : '') + '。這只是提醒,不影響這一題對不對。';
   }
   $('refnote').textContent = rn;
-  $('again').hidden = false; $('nextq').hidden = false; $('listenrow').hidden = false; $('demo').hidden = false;
+  $('again').hidden = false; $('nextq').hidden = false; syncNR(); $('listenrow').hidden = false; $('demo').hidden = false;
   const wrongN = notes.filter(n2 => !n2.ok && !n2.missing && isFinite(n2.err)).slice(0, 4);
   window.__cmp = wrongN;
   if (wrongN.length) { // 全對或只有漏音時,不顯示比較按鈕
@@ -1439,8 +1440,10 @@ function drawChart(A, exp) {
   A.g.notes.forEach((nn, i) => { if (nn.missing) return; const cy = y(relOf(nn)); ctx.fillStyle = nn.ok ? '#33D17A' : '#E2685A'; ctx.beginPath(); ctx.arc(xc(i), cy, 7, 0, 7); ctx.fill(); if (!nn.ok && isFinite(nn.err)) { ctx.fillStyle = '#E2685A'; const d = relOf(nn) - exp[i]; ctx.fillText((d > 0 ? '+' : '') + d.toFixed(1), xc(i), Math.max(12, cy - 12)); } });
   ctx.font = '13px sans-serif'; ctx.fillStyle = '#cfe0dd'; exp.forEach((e, i) => { if (typeof cur !== 'undefined' && cur && cur.o) ctx.fillText(sylOf(cur.o[i]), xc(i), H - 8); });
 }
-$('again').onclick = () => { stopRef(); $('result').hidden = true; $('chart').hidden = true; $('chartcap').hidden = true; $('again').hidden = true; $('nextq').hidden = true; $('listenrow').hidden = true; $('playcmp').hidden = true; $('cmpinfo').hidden = true; document.querySelectorAll('.syl').forEach(d => d.className = 'syl'); $('go').hidden = false; $('go').disabled = false; setStatus('再按一次開始,把上面的唱名唱出來。'); };
+$('again').onclick = () => { stopRef(); $('result').hidden = true; $('chart').hidden = true; $('chartcap').hidden = true; $('again').hidden = true; $('nextq').hidden = true; syncNR(); $('listenrow').hidden = true; $('playcmp').hidden = true; $('cmpinfo').hidden = true; document.querySelectorAll('.syl').forEach(d => d.className = 'syl'); $('go').hidden = false; $('go').disabled = false; setStatus('再按一次開始,把上面的唱名唱出來。'); };
 $('nextq').onclick = () => newQ();
+function syncNR() { $('nextrand').hidden = $('nextq').hidden || !custom; }
+$('nextrand').onclick = () => { custom = null; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} newQ(); };
 $('demo').onclick = () => {
   const L = window.__last; // 以學員自己的 do 播(還沒唱過就用題目的 do)
   const baseM = (L && L.A.segs.length) ? L.A.segs[0].m - cur.o[0] : doMidi;

@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>[測試 test] 和弦與調式音階對照 Chord-scale chart</title>
+<style>
+body{margin:0;background:#14171c;color:#e8eaed;font-family:-apple-system,"PingFang TC","Noto Sans TC",sans-serif;line-height:1.45}
+.w{max-width:720px;margin:0 auto;padding:14px}
+h1{font-size:1.25rem;margin:4px 0}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+button{font:inherit;cursor:pointer}
+#lang{background:#2a303a;color:#e8eaed;border:1px solid #444c5a;border-radius:8px;padding:6px 12px}
+.keyrow{margin:6px 0 8px;font-size:1rem}
+#key{font:inherit;font-size:1.1rem;background:#2a303a;color:#e8eaed;border:1px solid #444c5a;border-radius:8px;padding:8px 12px;min-height:44px}
+.sub{color:#9aa3b0;font-size:.9rem;margin:2px 0 12px}
+.card{background:#1e232b;border:1px solid #2f3642;border-radius:12px;padding:12px;margin:10px 0}
+.hd{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.ch{font-size:1.4rem;font-weight:700;color:#ffb35c}
+.sc{font-size:1.4rem;font-weight:700;color:#ffb35c}
+.sc .ar{color:#9aa3b0;font-weight:400;font-size:1.1rem}
+.note{color:#9aa3b0;font-size:.85rem}
+.row{display:flex;gap:4px;margin:10px 0;flex-wrap:nowrap}
+.n{flex:1;min-width:0;text-align:center;padding:9px 0;border-radius:8px;background:#2a303a;color:#cfd5de;font-weight:600;font-size:.95rem;border:2px solid transparent}
+.n.ct{background:#3b3320;border-color:#ffb35c;color:#ffd9a3}
+.n.on{background:#ffb35c;color:#14171c}
+.br{height:6px;border:2px solid #ffb35c;border-top:none;border-radius:0 0 6px 6px;margin:-6px 0 8px;opacity:.0}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.b{background:#2f6fed;color:#fff;border:0;border-radius:10px;padding:10px 14px;font-weight:600;min-height:44px}
+.b.alt{background:#3a4352}
+.b.st{background:#7a2e2e}
+.b.play{background:#d93025!important;box-shadow:0 0 0 3px #ffb3ad;animation:pl 1s infinite}
+@keyframes pl{50%{box-shadow:0 0 0 7px rgba(255,179,173,.3)}}
+#stop{position:sticky;bottom:10px;width:100%;display:none;z-index:9;background:#d93025}
+#stop.show{display:block}
+.leg{font-size:.82rem;color:#9aa3b0;margin:6px 0}
+.leg i{display:inline-block;width:12px;height:12px;border:2px solid #ffb35c;background:#3b3320;border-radius:3px;vertical-align:-2px}
+footer{color:#7d8695;font-size:.78rem;margin:18px 0 8px}
+</style></head><body><div class="w">
+<div class="top"><h1 id="t"></h1><button id="lang">EN</button></div>
+<div class="keyrow"><label id="klab" for="key"></label> <select id="key"></select></div>
+<div class="sub" id="s"></div>
+<div class="leg" id="leg"></div>
+<div id="list"></div>
+<button class="b st" id="stop"></button>
+<footer id="f"></footer>
+</div>
+<script>
+const VER="v0.4 測試版 test（未上線 not live）";
+const NM=["C","Db","D","Eb","E","F","Gb","G","Ab","A","Bb","B"];
+// name each note by explicit spelling per scale
+const SC={
+ion:{l:[0,1,2,3,4,5,6],s:[0,2,4,5,7,9,11]},
+lyd:{l:[0,1,2,3,4,5,6],s:[0,2,4,6,7,9,11]},
+mix:{l:[0,1,2,3,4,5,6],s:[0,2,4,5,7,9,10]},
+dor:{l:[0,1,2,3,4,5,6],s:[0,2,3,5,7,9,10]},
+aeo:{l:[0,1,2,3,4,5,6],s:[0,2,3,5,7,8,10]},
+loc:{l:[0,1,2,3,4,5,6],s:[0,1,3,5,6,8,10]},
+wh:{l:[0,1,2,3,4,5,5,6],s:[0,2,3,5,6,8,9,11]}};
+const ROOTS=[["C",0,0],["Db",1,1],["D",1,2],["Eb",2,3],["E",2,4],["F",3,5],["F#",3,6],["G",4,7],["Ab",5,8],["A",5,9],["Bb",6,10],["B",6,11]];
+const LET=["C","D","E","F","G","A","B"],NAT=[0,2,4,5,7,9,11];
+let K=0;
+const CAND={0:["C"],1:["Db","C#"],2:["D"],3:["Eb","D#"],4:["E"],5:["F"],6:["F#","Gb"],7:["G"],8:["Ab","G#"],9:["A"],10:["Bb","A#"],11:["B"]};
+function acc(d){return d==0?"":d==1?"#":d==2?"##":d==-1?"b":"bb"}
+function sp(rn,li,semi,k){const L0=(LET.indexOf(rn[0])+li)%7;let d=((k+semi-NAT[L0])%12+12)%12;if(d>6)d-=12;return [LET[L0]+acc(d),Math.abs(d)]}
+function nm(rn,sc){return sc.s.map((x,j)=>sp(rn,sc.l[j],x,ROOTS[K][2])[0])}
+function cost(rn,sc){return sc.s.reduce((t,x,j)=>t+sp(rn,sc.l[j],x,ROOTS[K][2])[1],0)}
+function pick(r){const c=CAND[ROOTS[K][2]];let best=c[0],bc=1e9;c.forEach(n=>{const t=cost(n,SC[r.sc])+(r.alt?cost(n,SC[r.alt]):0);if(t<bc){bc=t;best=n}});return best}
+const SN={ion:["Ionian（大調）","Ionian (major)"],lyd:["Lydian","Lydian"],mix:["Mixolydian","Mixolydian"],dor:["Dorian","Dorian"],aeo:["Aeolian","Aeolian"],loc:["Locrian","Locrian"],wh:["全半減音階","whole-half diminished"]};
+const R=[
+{c:"maj7",ct:[0,4,7,11],sc:"ion",alt:"lyd",cn:["Ionian 是主要選擇；也可用 Lydian（#4）","Ionian is the main choice; Lydian (#4) also works"]},
+{c:"7",ct:[0,4,7,10],sc:"mix",cn:["","" ]},
+{c:"m7",ct:[0,3,7,10],sc:"dor",alt:"aeo",cn:["Dorian 是主要選擇；也可用 Aeolian（b6）","Dorian is the main choice; Aeolian (b6) also works"]},
+{c:"m7b5 (ø7)",ct:[0,3,6,10],sc:"loc",cn:["",""]},
+{c:"dim7",ct:[0,3,6,9],sc:"wh",cn:["七個調式裡沒有對應，用全半減音階","No diatonic mode fits; use the whole-half diminished scale"]},
+{c:"dim",ct:[0,3,6],sc:"loc",cn:["三和弦（1 b3 b5）只有 Locrian 裝得下；實務上常當 Cdim7 彈，用全半減音階","The triad (1 b3 b5) fits only Locrian among the modes; in practice often played as Cdim7 with the diminished scale"]}];
+const T={zh:{t:"和弦與調式音階對照",s:"按「和弦」聽和弦，按「音階」聽音階（上行再下行）。",leg:"<i></i> 框起來的音 = 和弦音",ch:"▶ 和弦",sc:"▶ 音階",alt:"▶ 另一選擇：",stop:"■ 停止",f:"音色為瀏覽器即時合成，非真實樂器；C 調時 C4 = 261.6 Hz。",lang:"EN",n:"音階音"},
+en:{t:"Chord–scale chart",s:"Tap Chord to hear the chord, Scale to hear the scale (up, then down).",leg:"<i></i> outlined notes = chord tones",ch:"▶ Chord",sc:"▶ Scale",alt:"▶ Alternative: ",stop:"■ Stop",f:"Sound is synthesized live in your browser, not a real instrument; in key C, C4 = 261.6 Hz.",lang:"中",n:"Scale"}};
+let L="zh",ac=null,timers=[],gain=null;
+function ctx(){if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();}if(ac.state!=="running")ac.resume();return ac}
+let cur=null;function lab(b){return b.dataset.l}
+function stop(){timers.forEach(clearTimeout);timers=[];if(cur){cur.classList.remove('play');cur.textContent=cur.dataset.l;cur=null}document.getElementById('stop').classList.remove('show');if(gain){try{gain.gain.cancelScheduledValues(0);gain.gain.setTargetAtTime(0,ac.currentTime,.03)}catch(e){}}document.querySelectorAll(".n.on").forEach(e=>e.classList.remove("on"))}
+function tone(semi,t0,dur,vol){const a=ctx();const kk=ROOTS[K][2];semi+= (kk>6?kk-12:kk);const f=261.6256*Math.pow(2,semi/12);
+ [[1,1],[2,.35],[3,.12]].forEach(([m,v])=>{const o=a.createOscillator(),g=a.createGain();o.type="sine";o.frequency.value=f*m;
+ g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(vol*v,t0+.012);g.gain.exponentialRampToValueAtTime(.0008,t0+dur);
+ o.connect(g);g.connect(gain);o.start(t0);o.stop(t0+dur+.05)})}
+function tg(b,fn){if(b===cur){stop();return}const d=fn();b.dataset.l=b.textContent;b.textContent=T[L].stop;b.classList.add("play");cur=b;document.getElementById("stop").classList.add("show");timers.push(setTimeout(stop,d*1000+200))}
+function prep(){const a=ctx();stop();gain=a.createGain();gain.gain.value=1;gain.connect(a.destination);return a}
+function playChord(i){const a=prep();const t=a.currentTime+.05;const r=R[i];const v=.22/Math.sqrt(r.ct.length);
+ r.ct.forEach(s=>tone(s-12*0+0,t,2.2,v));
+ // arpeggio-free block chord; flash chord-tone cells
+ const cells=document.querySelectorAll("#c"+i+" .n");const set=new Set(r.ct);
+ cells.forEach(c=>{if(set.has(+c.dataset.s))c.classList.add("on")});timers.push(setTimeout(()=>cells.forEach(c=>c.classList.remove("on")),2200));return 2.2}
+function playScale(i,key){const a=prep();const r=R[i];const k=key||r.sc;const sc=SC[k];const seq=sc.s.concat([12]);const up=seq.concat(seq.slice(0,-1).reverse());
+ const step=.42;const t=a.currentTime+.05;
+ const cells=document.querySelectorAll("#c"+i+" .row.s"+k+" .n");
+ up.forEach((s,j)=>{tone(s,t+j*step,.7,.2);
+  const idx=sc.s.indexOf(s%12===0&&s===12?0:s);
+  timers.push(setTimeout(()=>{cells.forEach(c=>c.classList.remove("on"));const cc=cells[s===12?0:sc.s.indexOf(s)];if(cc)cc.classList.add("on")},j*step*1000))});
+ timers.push(setTimeout(()=>cells.forEach(c=>c.classList.remove("on")),up.length*step*1000+300));return up.length*step+.7}
+function cells(k,ct,rn){const sc=SC[k];return `<div class="row s${k}">`+nm(rn,sc).map((n,j)=>`<div class="n${ct&&ct.includes(sc.s[j])?" ct":""}" data-s="${sc.s[j]}">${n}</div>`).join("")+`</div>`}
+function render(){stop();document.getElementById('klab').textContent=L==='zh'?'調（根音）':'Key (root)';const t=T[L],i18=L==="zh"?0:1;document.documentElement.lang=L==="zh"?"zh-Hant":"en";
+ document.getElementById("t").textContent=t.t;document.getElementById("s").textContent=t.s;document.getElementById("leg").innerHTML=t.leg;
+ document.getElementById("stop").textContent=t.stop;document.getElementById("lang").textContent=t.lang;
+ document.getElementById("f").textContent=VER+"　"+t.f;
+ document.title="[測試 test] "+t.t;
+ document.getElementById("list").innerHTML=R.map((r,i)=>{const rn=pick(r);return `<div class="card" id="c${i}"><div class="hd"><span class="ch">${rn}${r.c}</span><span class="sc"><span class="ar">→</span> ${rn} ${SN[r.sc][i18]}</span></div>
+ ${cells(r.sc,r.ct,rn)}
+ ${r.cn[i18]?`<div class="note">${r.cn[i18]}</div>`:""}
+ ${r.alt?`<div class="note" style="margin-top:8px">${rn} ${SN[r.alt][i18]}</div>${cells(r.alt,r.ct,rn)}`:""}
+ <div class="btns"><button class="b" onclick="tg(this,()=>playChord(${i}))">${t.ch}</button><button class="b" onclick="tg(this,()=>playScale(${i}))">${t.sc}</button>${r.alt?`<button class="b alt" onclick="tg(this,()=>playScale(${i},'${r.alt}'))">${t.alt}${SN[r.alt][i18].split(" ")[1]||SN[r.alt][i18]}</button>`:""}</div></div>`}).join("")}
+document.getElementById("lang").onclick=()=>{L=L==="zh"?"en":"zh";render()};
+document.getElementById("stop").onclick=stop;
+const ks=document.getElementById("key");ks.innerHTML=ROOTS.map((r,i)=>`<option value="${i}">${r[0]}</option>`).join("");ks.onchange=()=>{K=+ks.value;render()};
+render();
+</script></body></html>

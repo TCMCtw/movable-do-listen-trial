@@ -90,7 +90,7 @@
   #meter{height:100%;width:0;background:var(--green);transition:width .08s}
   #chart{width:100%;max-width:600px;display:block;margin:8px auto;background:#1a2a32;border-radius:10px}
   .warn{background:#3a2b22;border:1px solid var(--gold);border-radius:10px;padding:10px;font-size:14px;color:#f5d9a8;margin:8px 0}
-  details.more{margin:6px 0 0}details.more>summary{cursor:pointer;color:var(--teal-bright);font-size:14px;padding:4px 0}
+  details.more{margin:6px 0 0}details.more>summary{cursor:pointer;color:var(--teal-bright);font-size:14px;padding:4px 0}details.card>summary{cursor:pointer;color:var(--teal-bright);font-size:16px;font-weight:700;letter-spacing:1px}details.card[open]>summary{margin-bottom:6px}
   @media (max-width:520px){header{margin-bottom:6px}h1{font-size:20px;margin:2px 0}.en{display:none}.badge{margin-top:2px;padding:1px 10px}.card{padding:12px;margin:8px 0}.mel .syl{font-size:19px;min-width:38px;padding:4px 4px 3px}.mel{gap:5px;margin:6px 0;min-height:44px}.syl .jp-num{font-size:15px}#cfgsum{margin:4px 0}}
 </style>
 </head>
@@ -112,7 +112,7 @@
     <details class="more"><summary>更多說明</summary>
     <div class="note">這一頁練的是音與音之間的距離準不準,不檢查你唱的字,不使用語音辨識,聲音只在你的裝置上處理。</div>
     <div class="note"><b>用途:</b>看一串唱名(例如 do mi sol do sol mi do),用首調唱出來。</div>
-    <div class="note"><b>規則與範例:</b><br>・每題七個音,只用 do re mi fa sol la ti。<br>・範例 do mi sol:你的 do 唱在哪裡都行。mi 要比你的 do 高 4 個半音,sol 高 7 個。每個音可偏 0.5 個半音以內(例如 mi 在 3.5 到 4.5 之間算準)。<br>・整句唱高、唱低都算對;差一個或幾個八度也算對,但會提醒,例如「ti、do 比示範低了一個八度」。<br>・整句慢慢走高或走低不算錯,結果圖會先扣掉這個漂移再畫,所以綠點有時看起來落在淡色帶外面。<br>・基準怎麼定:一般是你唱的第一個音。但如果其他多數音彼此很一致、只有某一個音(可能是第一個)離群,就改以「你唱得最一致的音」為基準,所以第一個音也可能被標成偏高或偏低,結果會寫明偏了多少。<br>・先播的參考音,以及「你的 do 比示範高/低幾個半音」、八度提醒,只是提醒你起音和示範差多少,不影響這一題對不對。</div>
+    <div class="note"><b>規則與範例:</b><br>・每題七個音,只用 do re mi fa sol la ti。<br>・範例 do mi sol:你的 do 唱在哪裡都行。mi 要比你的 do 高 4 個半音,sol 高 7 個。每個音可偏 0.5 個半音以內(例如 mi 在 3.5 到 4.5 之間算準)。<br>・整句唱高、唱低都算對;差一個或幾個八度也算對,但會提醒,例如「ti、do 比示範低了一個八度」。<br>・整句慢慢走高或走低不算錯,聲線圖會先扣掉這個漂移再畫,所以綠點有時看起來落在淡色帶外面。<br>・基準怎麼定:一般是你唱的第一個音。但如果其他多數音彼此很一致、只有某一個音(可能是第一個)離群,就改以「你唱得最一致的音」為基準,所以第一個音也可能被標成偏高或偏低,結果會寫明偏了多少。<br>・先播的參考音,以及「你的 do 比示範高/低幾個半音」、八度提醒,只是提醒你起音和示範差多少,不影響這一題對不對。</div>
     <div class="note"><b>唱法小提醒:</b>每個音唱慢一點,約半秒到一秒。同一個唱名連續唱時,音與音之間稍微斷開,不要連成一個長音。請用直音,不要加抖音。太小聲或太短的音會聽不到,當作沒唱。電腦版練習時麥克風保持開著,離開本頁就關閉。</div>
     <div class="note"><b>看結果:</b>淡灰細線是你實際唱出的音高走勢,亮綠線是每個音的正確音高,淡色帶是 ±0.5 半音的及格範圍。綠點是準的音,紅點是偏了的音,旁邊標高或低幾個半音。沒有及格線:唱得好會慶祝,沒唱好會告訴你哪裡可以再調。想反覆練一句,用「自訂題目」排一句。</div>
     <div class="note"><b>回放與兩個示範:</b><br>・「🔊 聽我唱的」:回放你剛才的錄音。為了聽得清楚,播放時會把各音的音量拉近並跳過參考音,只影響播放,不影響判分。<br>・「▶ 原音示範旋律」:用題目本身的 do(和參考音是同一個 do)播正確旋律,是固定的絕對音高。<br>・「▶ 用你唱的音示範」:用你的音高當 do 播正確旋律,聽起來就是「你唱準的話」該有的樣子。它用的是評分實際採用的基準(第一音是基準就用第一音,否則用最一致的音),音高只挪整個八度,讓示範落在你唱的音域。有偵測到你唱的音才會出現。<br>・「聽錯的音比較」(按鈕上有 🆚):有唱錯的音時才出現,每個錯音先播正確的音,再播你唱的那一小段;兩者的差距就是文字寫的那個數字。<br>・聲音走一般音訊播放,iPhone 靜音鍵不會擋。最近 5 次錄音只暫存在這個頁面,重新整理就消失。</div>
@@ -191,7 +191,7 @@
       <div class="cap" id="refnote"></div>
     </div>
     <canvas id="chart" hidden></canvas>
-    <div class="cap" id="chartcap" hidden>淡灰色細線＝你實際唱出的音高走勢;亮綠線＝每個音的正確音高;色塊＝這個音可偏高偏低的範圍(±0.5 半音),點在色塊內算準(綠),在色塊外算不準(紅)。整句慢慢走高或走低不算錯,圖已先扣掉這個漂移再畫。<br><span style="color:#8FA3A0">The thin gray curve is the pitch you actually sang. Each bright line is a note's exact pitch. The band shows how far above or below a note still counts (±0.5 semitone): a dot inside the band is in tune (green), outside is off (red). A phrase that slowly drifts higher or lower is not a mistake: the chart removes that drift before drawing.</span></div>
+    <details class="more" id="chartcap" hidden><summary>聲線圖說明 Chart guide</summary><div class="cap" style="margin-top:6px"><span id="capZh">淡灰色細線＝你實際唱出的音高走勢;亮綠線＝每個音的正確音高;色塊＝這個音可偏高偏低的範圍(±0.5 半音),點在色塊內算準(綠),在色塊外算不準(紅)。整句慢慢走高或走低不算錯,圖已先扣掉這個漂移再畫。</span><span id="capEn" style="color:#8FA3A0">The thin gray curve is the pitch you actually sang. Each bright line is a note's exact pitch. The band shows how far above or below a note still counts (±0.5 semitone): a dot inside the band is in tune (green), outside is off (red). A phrase that slowly drifts higher or lower is not a mistake: the chart removes that drift before drawing.</span></div></details>
     <details id="dbg" hidden style="margin:8px 0"><summary style="cursor:pointer;color:var(--muted);font-size:13px">除錯資訊(有問題時截圖給我們)</summary><pre id="dbgtxt" style="white-space:pre-wrap;word-break:break-all;font-size:11px;color:#cfe0dd;background:#1a2a32;border-radius:8px;padding:8px;margin:6px 0"></pre><div class="controls"><button type="button" class="btn" id="cpdbg" style="font-size:13px;padding:5px 10px">複製這些資訊</button><a class="btn" id="dlwav" style="font-size:13px;padding:5px 10px;text-decoration:none">下載這次錄音(wav)</a><a class="btn" id="dlref" style="font-size:13px;padding:5px 10px;text-decoration:none" hidden>下載參考音(wav)</a><a class="btn" id="dldemo" style="font-size:13px;padding:5px 10px;text-decoration:none" hidden>下載原音示範旋律(wav)</a><a class="btn" id="dldemo2" style="font-size:13px;padding:5px 10px;text-decoration:none" hidden>下載用你唱的音示範(wav)</a></div><div id="rechist" style="font-size:13px;color:var(--muted);margin-top:6px"></div></details>
     <div class="controls" id="listenrow" hidden>
       <button type="button" class="btn" id="playmine">🔊 聽我唱的</button>
@@ -208,7 +208,10 @@
   </div>
 
 
-  <footer>build 2026-12-11 curve-21a(hotfix:「聽錯的音比較」的正確音改用你唱的調(和「用你唱的音示範」同一個 do)加題目該音的相對位置(含正確八度),唱錯八度時不再播錯八度;評分不變);curve-21(說明書改寫:概念卡、規則與範例、回放與兩個示範逐項寫明;「聽錯的音比較」按鈕加 🆚;英文說明引用兩個示範按鈕的頁面原文;評分與程式行為不變);curve-20(紅字提醒用語:顯示的差距四捨五入到 0.1 後是 0.0 就寫「和示範一樣高」不附數字,≥0.1 才寫「差不多高(相差 X 個半音)」,中英文一致;評分不變);curve-19(「你唱的第一個音和示範一樣高」改為「差不多高(相差 X 個半音)」;參考音只漏進一小截時也會被略過:開頭短、貼著參考音高、很平、音量小、段數比題目多才算;評分判斷不變;curve-18(修正「用你唱的音示範」:評分基準是題目第一音的音高不是 do,第一音不是 do 的題目示範原本整段偏高 o[0] 個半音;現在 do = 基準 − 第一音相對 do 的半音數;評分不變);curve-17(「用你唱的音示範」改用評分實際用的基準(第一音是基準就用第一音,否則用最合的基準),除錯資訊標明基準與 MIDI;評分不變);curve-16(示範旋律兩個按鈕:「原音示範旋律」用題目的 do、和參考音同一個;「用你唱的音示範」用他唱的第一個音當 do;兩者都可在除錯區下載,除錯資訊印出兩者起音;評分不變);curve-15(加「請用直音唱」提醒:按鈕旁、說明、偵測到抖音且有音不準時的結果文字;圖上判錯的點與「聽錯的音比較」改用和文字同一把尺,比較音的正確音依他唱的八度與漂移;除錯資訊多一行示範旋律起音;示範旋律(按鈕與下載)的 do 改用參考音的 do(題目的 do),不再用學員唱的 do;評分不變;curve-14(滑音拿掉只在偵測段數比題目多時才做;抖音錄音以擺動中心判音高、不再被切碎;curve-13(除錯資訊多了參考音 MIDI/Hz、每個偵測音的音名與八度,並可下載參考音與示範旋律 wav;curve-12(圖上的點與灰線畫在摺回八度後的位置、氣泡音瞬間掉八度的短段(約 0.2 秒內)折回;curve-11(整句差八度時加提醒、第 1 個音被標錯且用最吻合基準時加一行說明;curve-10(參考音基音最強、不再加強泛音;curve-9(八度折回只折孤立幀、切段:音間弱過渡段不占名額、連唱同音高相鄰兩音再起音拆開、尾音不再拆兩段;do 差距只寫高低幾個半音;curve-7:八度提醒:列出哪幾個音比示範低/高幾個八度;curve-6:自訂題目時也有「下一題(隨機新題)」;音高曲線圖+自訂題目+抖音碎片併回+同音連唱能量谷切段通則;判定同 v14.4:只判相對音高,不使用語音辨識)。</footer>
+  <footer>build 2026-12-11 curve-26f(說明收合:開頭簡短說明保留可見,長說明收在「更多說明」,聲線圖說明與頁尾更新記錄預設收合,中英文單一切換不並陳;「聽錯的音比較」的正確音用你唱的調(同 curve-21a);評分不變)
+<details class="more"><summary>更新記錄 Update history</summary>
+curve-21a(hotfix:「聽錯的音比較」的正確音改用你唱的調(和「用你唱的音示範」同一個 do)加題目該音的相對位置(含正確八度),唱錯八度時不再播錯八度;評分不變);curve-21(說明書改寫:概念卡、規則與範例、回放與兩個示範逐項寫明;「聽錯的音比較」按鈕加 🆚;英文說明引用兩個示範按鈕的頁面原文;評分與程式行為不變);curve-20(紅字提醒用語:顯示的差距四捨五入到 0.1 後是 0.0 就寫「和示範一樣高」不附數字,≥0.1 才寫「差不多高(相差 X 個半音)」,中英文一致;評分不變);curve-19(「你唱的第一個音和示範一樣高」改為「差不多高(相差 X 個半音)」;參考音只漏進一小截時也會被略過:開頭短、貼著參考音高、很平、音量小、段數比題目多才算;評分判斷不變;curve-18(修正「用你唱的音示範」:評分基準是題目第一音的音高不是 do,第一音不是 do 的題目示範原本整段偏高 o[0] 個半音;現在 do = 基準 − 第一音相對 do 的半音數;評分不變);curve-17(「用你唱的音示範」改用評分實際用的基準(第一音是基準就用第一音,否則用最合的基準),除錯資訊標明基準與 MIDI;評分不變);curve-16(示範旋律兩個按鈕:「原音示範旋律」用題目的 do、和參考音同一個;「用你唱的音示範」用他唱的第一個音當 do;兩者都可在除錯區下載,除錯資訊印出兩者起音;評分不變);curve-15(加「請用直音唱」提醒:按鈕旁、說明、偵測到抖音且有音不準時的結果文字;圖上判錯的點與「聽錯的音比較」改用和文字同一把尺,比較音的正確音依他唱的八度與漂移;除錯資訊多一行示範旋律起音;示範旋律(按鈕與下載)的 do 改用參考音的 do(題目的 do),不再用學員唱的 do;評分不變;curve-14(滑音拿掉只在偵測段數比題目多時才做;抖音錄音以擺動中心判音高、不再被切碎;curve-13(除錯資訊多了參考音 MIDI/Hz、每個偵測音的音名與八度,並可下載參考音與示範旋律 wav;curve-12(圖上的點與灰線畫在摺回八度後的位置、氣泡音瞬間掉八度的短段(約 0.2 秒內)折回;curve-11(整句差八度時加提醒、第 1 個音被標錯且用最吻合基準時加一行說明;curve-10(參考音基音最強、不再加強泛音;curve-9(八度折回只折孤立幀、切段:音間弱過渡段不占名額、連唱同音高相鄰兩音再起音拆開、尾音不再拆兩段;do 差距只寫高低幾個半音;curve-7:八度提醒:列出哪幾個音比示範低/高幾個八度;curve-6:自訂題目時也有「下一題(隨機新題)」;音高曲線圖+自訂題目+抖音碎片併回+同音連唱能量谷切段通則;判定同 v14.4:只判相對音高,不使用語音辨識;不列入正式頁)。</details>
+</footer>
 </div>
 <script>
 // ===== 唱名唱回去:音高追蹤、切音、相對音高評分(純函式,可在 node 測試)=====
@@ -1048,7 +1051,7 @@ const SB = (function () {
     return { tr, raw, segs, g: g0, mask, quietAdded: fq.added, relaxed, leak, recovered: recov, asrSplit, valleySplit, forced };
   }
   // 錄音中即時用:最近一幀是否有聲
-  return { track, segment, fillQuiet, forceAlign, countSolfege, parseSolfegeSeq, cleanSegs, grade, analyze, toneMask, toMidi, fold12, median, betweenDiag };
+  return { track, segment, fillQuiet, forceAlign, countSolfege, parseSolfegeSeq, cleanSegs, grade, analyze, toneMask, toMidi, fold12, median, pitchFrame, betweenDiag };
 })();
 
 
@@ -1277,6 +1280,8 @@ function startAsr() {
 }
 function stopAsr(o) { if (o && o.r && !o.ended) { try { o.r.stop(); } catch (e) {} setTimeout(() => abortAsr(o), 2500); } } // 連續辨識若 2.5 秒還不結束就強制放生,免得一直佔住麥克風
 function abortAsr(o) { if (o && o.r && !o.ended) { try { o.r.abort(); } catch (e) {} o.ended = true; } }
+
+
 function stopRec(silent) {
   stopRef();
   if (!rec) return; const r = rec; rec = null;
@@ -1605,7 +1610,7 @@ $('playcmp').onclick = () => {
   const exp2 = L.cur.o.map(o => o - L.cur.o[0]), items = [];
   w.forEach(n2 => {
     const dd = dispDev(L.A.g, n2), sg = (n2.seg >= 0) ? L.A.segs[n2.seg] : null; // v15:正確音 = 他唱的音高 − 文字說的偏差,所以聽到的差距就是文字寫的數字,且自動在他那個音的八度
-    items.push({ tone: anchorDo(L.A, L.cur.o) + L.cur.o[n2.i] }); // curve-21a hotfix:正確音 = 他唱的 do(anchorDo,與「用你唱的音示範」同一個)+題目該音的相對位置(含正確八度);v15 舊規則 sg.m−dd.v 會跟著唱錯的八度走
+    items.push({ tone: anchorDo(L.A, L.cur.o) + L.cur.o[n2.i] }); // curve-26:正確音 = 他唱的 do(anchorDo,與「用你唱的音示範」同一個,八度貼他實際唱的音域)+題目該音的相對位置(含正確八度);不用題目原調,也不用 v15 的 sg.m−dd.v(會跟著唱錯的八度走)
     if (n2.seg >= 0 && L.A.segs[n2.seg]) items.push({ sung: [L.A.segs[n2.seg].t0, L.A.segs[n2.seg].t1] });
   });
   if (items.length) playUrl(compWavUrl(items, L.sr));
@@ -1678,7 +1683,7 @@ function buildDebug() {
 (function () {
   const key = 'tcmc-sb-lang'; let lang = 'zh';
   try { lang = localStorage.getItem(key) === 'en' ? 'en' : 'zh'; } catch (e) {}
-  function apply() { $('ccZh').hidden = lang !== 'zh'; $('ccEn').hidden = lang === 'zh'; $('langbtn').textContent = lang === 'zh' ? 'EN' : '中文'; }
+  function apply() { $('ccZh').hidden = lang !== 'zh'; $('ccEn').hidden = lang === 'zh'; $('langbtn').textContent = lang === 'zh' ? 'EN' : '中文'; const cz = $('capZh'), ce = $('capEn'); if (cz && ce) { cz.hidden = lang !== 'zh'; ce.hidden = lang === 'zh'; } }
   $('langbtn').onclick = () => { lang = lang === 'zh' ? 'en' : 'zh'; try { localStorage.setItem(key, lang); } catch (e) {} apply(); };
   apply();
 })();

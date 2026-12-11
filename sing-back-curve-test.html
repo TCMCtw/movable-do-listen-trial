@@ -104,8 +104,8 @@
     <span class="badge">獨立測試版 · 不公開 · 用麥克風</span>
   </header>
 
-  <details class="card" id="manual"><summary>說明 Guide</summary>
-    <h2 style="margin:8px 0 6px;text-align:right"><button id="langbtn" type="button">EN</button></h2>
+  <div class="card" id="manual">
+    <h2>說明 Guide<button id="langbtn" type="button">EN</button></h2>
     <div id="ccZh">
     <div class="note"><b>什麼是首調(movable do)?</b>do 不是固定的哪一個音,而是你選的起點。唱名是音與音之間距離的地圖:re 比 do 高 2 個半音,mi 高 4,sol 高 7。所以你可以用任何舒服的高度唱,只要音與音的距離對。</div>
     <div class="note"><b>以相對音高為主,音名唱錯無妨。</b></div>
@@ -132,7 +132,7 @@
     <div class="note" lang="en"><b>Playback and the two demos:</b><br>- 「🔊 聽我唱的」(Hear mine): replays your recording. To make it easier to hear, notes are evened out in loudness and the reference tone is skipped. This only affects playback, never scoring.<br>- 「▶ 原音示範旋律」Demo in the question's do: plays the correct melody in the question's own do (the same do as the reference tone), a fixed absolute pitch.<br>- 「▶ 用你唱的音示範」Demo from your best-fit note: plays the correct melody using your pitch as do, so you hear what your phrase should sound like. It uses the same reference the scoring used (your first note, or your most consistent notes if the first was off), moved only by whole octaves to land in your range. It appears only when your singing was detected.<br>- 「🆚 聽錯的音比較」(Compare the wrong notes): shown only when a note was off. For each wrong note it plays the correct note, then your sung clip; the gap you hear is the number written in the result.<br>- Sounds play as normal audio, so the iPhone mute switch does not block them. The last 5 recordings are kept only on this page and disappear when you refresh.</div>
     </details>
     </div>
-  </details>
+  </div>
 
   <div class="card" id="setupcard">
     <h2>開始前先選兩件事</h2>
@@ -192,7 +192,7 @@
       <div class="cap" id="refnote"></div>
     </div>
     <canvas id="chart" hidden></canvas>
-    <div class="cap" id="chartcap" hidden>淡灰色細線＝你實際唱出的音高走勢;亮綠線＝每個音的正確音高;色塊＝這個音可偏高偏低的範圍(±0.5 半音),點在色塊內算準(綠),在色塊外算不準(紅)。整句慢慢走高或走低不算錯,圖已先扣掉這個漂移再畫。<br><span style="color:#8FA3A0">The thin gray curve is the pitch you actually sang. Each bright line is a note's exact pitch. The band shows how far above or below a note still counts (±0.5 semitone): a dot inside the band is in tune (green), outside is off (red). A phrase that slowly drifts higher or lower is not a mistake: the chart removes that drift before drawing.</span></div>
+    <details class="more" id="chartcap" hidden><summary>圖例說明 Chart guide</summary><div class="cap" style="margin-top:6px"><span id="capZh">淡灰色細線＝你實際唱出的音高走勢;亮綠線＝每個音的正確音高;色塊＝這個音可偏高偏低的範圍(±0.5 半音),點在色塊內算準(綠),在色塊外算不準(紅)。整句慢慢走高或走低不算錯,圖已先扣掉這個漂移再畫。</span><span id="capEn" style="color:#8FA3A0">The thin gray curve is the pitch you actually sang. Each bright line is a note's exact pitch. The band shows how far above or below a note still counts (±0.5 semitone): a dot inside the band is in tune (green), outside is off (red). A phrase that slowly drifts higher or lower is not a mistake: the chart removes that drift before drawing.</span></div></details>
     <details id="dbg" hidden style="margin:8px 0"><summary style="cursor:pointer;color:var(--muted);font-size:13px">除錯資訊(有問題時截圖給我們)</summary><pre id="dbgtxt" style="white-space:pre-wrap;word-break:break-all;font-size:11px;color:#cfe0dd;background:#1a2a32;border-radius:8px;padding:8px;margin:6px 0"></pre><div class="controls"><button type="button" class="btn" id="cpdbg" style="font-size:13px;padding:5px 10px">複製這些資訊</button><a class="btn" id="dlwav" style="font-size:13px;padding:5px 10px;text-decoration:none">下載這次錄音(wav)</a><a class="btn" id="dlref" style="font-size:13px;padding:5px 10px;text-decoration:none" hidden>下載參考音(wav)</a><a class="btn" id="dldemo" style="font-size:13px;padding:5px 10px;text-decoration:none" hidden>下載原音示範旋律(wav)</a><a class="btn" id="dldemo2" style="font-size:13px;padding:5px 10px;text-decoration:none" hidden>下載用你唱的音示範(wav)</a></div><div id="rechist" style="font-size:13px;color:var(--muted);margin-top:6px"></div></details>
     <div class="controls" id="listenrow" hidden>
       <button type="button" class="btn" id="playmine">🔊 聽我唱的</button>
@@ -209,7 +209,10 @@
   </div>
 
 
-  <footer>獨立測試頁 build 2026-12-11 curve-22(說明卡預設收合成「說明 Guide」展開區,中英文切換鈕在展開後右上角,說明內容與程式不變);curve-21(說明書改寫:概念卡、規則與範例、回放與兩個示範逐項寫明;「聽錯的音比較」按鈕加 🆚;英文說明引用兩個示範按鈕的頁面原文;評分與程式行為不變);curve-20(紅字提醒用語:顯示的差距四捨五入到 0.1 後是 0.0 就寫「和示範一樣高」不附數字,≥0.1 才寫「差不多高(相差 X 個半音)」,中英文一致;評分不變);curve-19(「你唱的第一個音和示範一樣高」改為「差不多高(相差 X 個半音)」;參考音只漏進一小截時也會被略過:開頭短、貼著參考音高、很平、音量小、段數比題目多才算;評分判斷不變;curve-18(修正「用你唱的音示範」:評分基準是題目第一音的音高不是 do,第一音不是 do 的題目示範原本整段偏高 o[0] 個半音;現在 do = 基準 − 第一音相對 do 的半音數;評分不變);curve-17(「用你唱的音示範」改用評分實際用的基準(第一音是基準就用第一音,否則用最合的基準),除錯資訊標明基準與 MIDI;評分不變);curve-16(示範旋律兩個按鈕:「原音示範旋律」用題目的 do、和參考音同一個;「用你唱的音示範」用他唱的第一個音當 do;兩者都可在除錯區下載,除錯資訊印出兩者起音;評分不變);curve-15(加「請用直音唱」提醒:按鈕旁、說明、偵測到抖音且有音不準時的結果文字;圖上判錯的點與「聽錯的音比較」改用和文字同一把尺,比較音的正確音依他唱的八度與漂移;除錯資訊多一行示範旋律起音;示範旋律(按鈕與下載)的 do 改用參考音的 do(題目的 do),不再用學員唱的 do;評分不變;curve-14(滑音拿掉只在偵測段數比題目多時才做;抖音錄音以擺動中心判音高、不再被切碎;curve-13(除錯資訊多了參考音 MIDI/Hz、每個偵測音的音名與八度,並可下載參考音與示範旋律 wav;curve-12(圖上的點與灰線畫在摺回八度後的位置、氣泡音瞬間掉八度的短段(約 0.2 秒內)折回;curve-11(整句差八度時加提醒、第 1 個音被標錯且用最吻合基準時加一行說明;curve-10(參考音基音最強、不再加強泛音;curve-9(八度折回只折孤立幀、切段:音間弱過渡段不占名額、連唱同音高相鄰兩音再起音拆開、尾音不再拆兩段;do 差距只寫高低幾個半音;curve-7:八度提醒:列出哪幾個音比示範低/高幾個八度;curve-6:自訂題目時也有「下一題(隨機新題)」;音高曲線圖+自訂題目+抖音碎片併回+同音連唱能量谷切段通則;判定同 v14.4:只判相對音高,不使用語音辨識;不列入正式頁)。</footer>
+  <footer>獨立測試頁 build 2026-12-11 curve-23(說明卡恢復整張展開:開頭簡短說明保留可見,長說明收在「更多說明」;頁尾更新記錄預設收合;結果圖的圖例說明收成「圖例說明」並跟著中英切換只顯示一種;說明內容與程式不變)
+<details class="more"><summary>更新記錄 Update history</summary>
+curve-22(說明卡預設收合成「說明 Guide」展開區,中英文切換鈕在展開後右上角,說明內容與程式不變);curve-21(說明書改寫:概念卡、規則與範例、回放與兩個示範逐項寫明;「聽錯的音比較」按鈕加 🆚;英文說明引用兩個示範按鈕的頁面原文;評分與程式行為不變);curve-20(紅字提醒用語:顯示的差距四捨五入到 0.1 後是 0.0 就寫「和示範一樣高」不附數字,≥0.1 才寫「差不多高(相差 X 個半音)」,中英文一致;評分不變);curve-19(「你唱的第一個音和示範一樣高」改為「差不多高(相差 X 個半音)」;參考音只漏進一小截時也會被略過:開頭短、貼著參考音高、很平、音量小、段數比題目多才算;評分判斷不變;curve-18(修正「用你唱的音示範」:評分基準是題目第一音的音高不是 do,第一音不是 do 的題目示範原本整段偏高 o[0] 個半音;現在 do = 基準 − 第一音相對 do 的半音數;評分不變);curve-17(「用你唱的音示範」改用評分實際用的基準(第一音是基準就用第一音,否則用最合的基準),除錯資訊標明基準與 MIDI;評分不變);curve-16(示範旋律兩個按鈕:「原音示範旋律」用題目的 do、和參考音同一個;「用你唱的音示範」用他唱的第一個音當 do;兩者都可在除錯區下載,除錯資訊印出兩者起音;評分不變);curve-15(加「請用直音唱」提醒:按鈕旁、說明、偵測到抖音且有音不準時的結果文字;圖上判錯的點與「聽錯的音比較」改用和文字同一把尺,比較音的正確音依他唱的八度與漂移;除錯資訊多一行示範旋律起音;示範旋律(按鈕與下載)的 do 改用參考音的 do(題目的 do),不再用學員唱的 do;評分不變;curve-14(滑音拿掉只在偵測段數比題目多時才做;抖音錄音以擺動中心判音高、不再被切碎;curve-13(除錯資訊多了參考音 MIDI/Hz、每個偵測音的音名與八度,並可下載參考音與示範旋律 wav;curve-12(圖上的點與灰線畫在摺回八度後的位置、氣泡音瞬間掉八度的短段(約 0.2 秒內)折回;curve-11(整句差八度時加提醒、第 1 個音被標錯且用最吻合基準時加一行說明;curve-10(參考音基音最強、不再加強泛音;curve-9(八度折回只折孤立幀、切段:音間弱過渡段不占名額、連唱同音高相鄰兩音再起音拆開、尾音不再拆兩段;do 差距只寫高低幾個半音;curve-7:八度提醒:列出哪幾個音比示範低/高幾個八度;curve-6:自訂題目時也有「下一題(隨機新題)」;音高曲線圖+自訂題目+抖音碎片併回+同音連唱能量谷切段通則;判定同 v14.4:只判相對音高,不使用語音辨識;不列入正式頁)。</details>
+</footer>
 </div>
 <script>
 // ===== 唱名唱回去:音高追蹤、切音、相對音高評分(純函式,可在 node 測試)=====
@@ -1679,7 +1682,7 @@ function buildDebug() {
 (function () {
   const key = 'tcmc-sb-lang'; let lang = 'zh';
   try { lang = localStorage.getItem(key) === 'en' ? 'en' : 'zh'; } catch (e) {}
-  function apply() { $('ccZh').hidden = lang !== 'zh'; $('ccEn').hidden = lang === 'zh'; $('langbtn').textContent = lang === 'zh' ? 'EN' : '中文'; }
+  function apply() { $('ccZh').hidden = lang !== 'zh'; $('ccEn').hidden = lang === 'zh'; $('langbtn').textContent = lang === 'zh' ? 'EN' : '中文'; const cz = $('capZh'), ce = $('capEn'); if (cz && ce) { cz.hidden = lang !== 'zh'; ce.hidden = lang === 'zh'; } }
   $('langbtn').onclick = () => { lang = lang === 'zh' ? 'en' : 'zh'; try { localStorage.setItem(key, lang); } catch (e) {} apply(); };
   apply();
 })();
